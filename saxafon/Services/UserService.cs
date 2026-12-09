@@ -14,8 +14,8 @@ namespace saxafon.Services
     public interface IUserService {
         Task<IEnumerable<UserMinDTO>> GetAllUsers();
         Task<UserMinDTO> GetUserById(int id);
-        Task<UserMinDTO> CreateUser(UserRegisterDTO userRegisterDTO);
-        Task<UserResponseAuthDTO> LoginUser(UserLoginDTO userLoginDTO);
+        Task<UserResponseAuthDTO> CreateUser(UserRegisterDTO userRegisterDTO);
+        Task<UserResponseAuthDTO?> LoginUser(UserLoginDTO userLoginDTO);
 
         /// <summary>Full profile + settings of an active user, or null if the user does not exist.</summary>
         Task<UserProfileDTO?> GetUserProfile(int userId);
@@ -33,6 +33,7 @@ namespace saxafon.Services
     {
         private readonly AppDbContext context;
         private readonly IPasswordHasher<User> passwordHasher;
+        private readonly IJwtTokenService jwtTokenService;
 
         private static readonly Expression<Func<User, UserProfileDTO>> ToProfileExpression = usr => new UserProfileDTO(
             usr.Id,
@@ -53,9 +54,10 @@ namespace saxafon.Services
         private static readonly Func<User, UserProfileDTO> ToProfile = ToProfileExpression.Compile();
 
 
-        public UserService(AppDbContext _context, IPasswordHasher<User> _passwordHasher) {
+        public UserService(AppDbContext _context, IPasswordHasher<User> _passwordHasher, IJwtTokenService _jwtTokenService) {
             context = _context;
             passwordHasher = _passwordHasher;
+            jwtTokenService = _jwtTokenService;
         }
 
         public async Task<IEnumerable<UserMinDTO>> GetAllUsers() {
@@ -83,7 +85,7 @@ namespace saxafon.Services
 
 
 
-        public async Task<UserMinDTO> CreateUser(UserRegisterDTO userRegisterDTO)
+        public async Task<UserResponseAuthDTO> CreateUser(UserRegisterDTO userRegisterDTO)
         {
             var user = new User
             {
@@ -102,7 +104,9 @@ namespace saxafon.Services
 
             context.Users.Add(user);
             await context.SaveChangesAsync();
-            return new UserMinDTO(
+
+            var (token, expiresAt) = jwtTokenService.GenerateToken(user);
+            var userMin = new UserMinDTO(
                 user.Id,
                 user.first_name,
                 user.last_name,
@@ -110,9 +114,16 @@ namespace saxafon.Services
                 user.role,
                 user.profile_image_url
             );
+
+            return new UserResponseAuthDTO(
+                user.Id,
+                token,
+                expiresAt,
+                userMin
+            );
         }
 
-        public async Task<UserResponseAuthDTO> LoginUser(UserLoginDTO userLoginDTO)
+        public async Task<UserResponseAuthDTO?> LoginUser(UserLoginDTO userLoginDTO)
         {
             var user = await context.Users.Where(u => ((u.user_name == userLoginDTO.email_or_username)
             || (u.email == userLoginDTO.email_or_username) )
@@ -134,8 +145,21 @@ namespace saxafon.Services
                 await context.SaveChangesAsync();
             }
 
+            var (token, expiresAt) = jwtTokenService.GenerateToken(user);
+            var userMin = new UserMinDTO(
+                user.Id,
+                user.first_name,
+                user.last_name,
+                user.email,
+                user.role,
+                user.profile_image_url
+            );
+
             return new UserResponseAuthDTO(
-                user.Id
+                user.Id,
+                token,
+                expiresAt,
+                userMin
             );
         }
 

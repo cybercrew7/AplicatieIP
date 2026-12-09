@@ -1,34 +1,300 @@
-@saxafon_HostAddress = http://localhost:5255
-
-GET {{saxafon_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
-
-GET {{saxafon_HostAddress}}/api/User
-Accept : application/json 
-
-###
-GET {{saxafon_HostAddress}}/api/User/getUser?id=2
-Accept: application/json
 
 
-###
+@saxafon_HostAddress = https://localhost:7196
+
+@badtoken eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.INVALID_SIGNATURE
+@usertoken eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2IiwiaHR0cDovL3NjaGVtYXMueG1sc29hcC5vcmcvd3MvMjAwNS8wNS9pZGVudGl0eS9jbGFpbXMvbmFtZWlkZW50aWZpZXIiOiI2IiwiZW1haWwiOiJ0ZXN0LnN0dWRlbnRAdW5pdmVyc2l0eS5lZHUiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9lbWFpbGFkZHJlc3MiOiJ0ZXN0LnN0dWRlbnRAdW5pdmVyc2l0eS5lZHUiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiVGVzdCBTdHVkZW50IiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiVVNFUiIsImp0aSI6ImRjOGNjMzRkLWM1NjAtNDU4ZC1iNTgwLTBhMjNmMWNmOTgwZiIsIm5iZiI6MTc5NjMzNTQ1MCwiZXhwIjoxNzk2MzY0MjUwLCJpc3MiOiJVbmlMYWJBcGkiLCJhdWQiOiJVbmlMYWJDbGllbnQifQ.dGRIFzjGslTFx6pzZbKG2aO6DGfMwM5OtORJgE6JCr8
+@token =  eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1IiwiaHR0cDovL3NjaGVtYXMueG1sc29hcC5vcmcvd3MvMjAwNS8wNS9pZGVudGl0eS9jbGFpbXMvbmFtZWlkZW50aWZpZXIiOiI1IiwiZW1haWwiOiJ2aXJnaWxpdS5wZXRjdUBzdHVkZW50LnVzdi5ybyIsImh0dHA6Ly9zY2hlbWFzLnhtbHNvYXAub3JnL3dzLzIwMDUvMDUvaWRlbnRpdHkvY2xhaW1zL2VtYWlsYWRkcmVzcyI6InZpcmdpbGl1LnBldGN1QHN0dWRlbnQudXN2LnJvIiwiaHR0cDovL3NjaGVtYXMueG1sc29hcC5vcmcvd3MvMjAwNS8wNS9pZGVudGl0eS9jbGFpbXMvbmFtZSI6IlZpcmdpbGl1IFBldGN1IiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQURNSU4iLCJqdGkiOiJmZDM0Y2MxNy1iYWM5LTQ2NWMtYTg3Zi03NDE1ZDgwYTc0ZjciLCJuYmYiOjE3OTYzMzQ1NjQsImV4cCI6MTc5NjM2MzM2NCwiaXNzIjoiVW5pTGFiQXBpIiwiYXVkIjoiVW5pTGFiQ2xpZW50In0.uTS9410cHVmMvZknceHZGm0K1pfy3Zga4xYFUpK-_jQ
+@userId = 3
+@otherUserId = 2
+@resourceId = 1
+@parentRoomId = 1
+@reservationId = 1
+
+
+# ==============================================================================
+# 1. AUTHENTICATION — POSITIVE TESTS (AllowAnonymous)
+# ==============================================================================
+
+### 1.1 Register a new user (Expected: 201 Created + JWT token + UserMinDTO)
 POST {{saxafon_HostAddress}}/api/User/register
 Content-Type: application/json
-{
-    "first_name": "Test",
-    "last_name": "User", 
-    "email": "test@coai1e.com",
-    "user_name": "testuser1",
-    "phone_number": "123154321",
-    "password": "testpassword"
 
+{
+  "first_name": "Test",
+  "last_name": "Student",
+  "email": "test.student@university.edu",
+  "user_name": "test.student",
+  "phone_number": "+40712345678",
+  "password": "saxafontest"
 }
-###
+
+### 1.2 Login with valid credentials (Expected: 200 OK + JWT token)
+# Copy "token" -> @token and "id" -> @userId
 POST {{saxafon_HostAddress}}/api/User/login
 Content-Type: application/json
+
 {
-    "email_or_username": "test@coaie.com",
-    "password": "testpassword"
+  "email_or_username": "test.student@university.edu",
+  "password": "saxafontest"
 }
+
+### ==============================================================================
+### 2. AUTHENTICATION & SECURITY — NEGATIVE TESTS
+### ==============================================================================
+
+### 2.1 Login with wrong password (Expected: 401 Unauthorized)
+POST {{saxafon_HostAddress}}/api/User/login
+Content-Type: application/json
+
+{
+  "email_or_username": "vrg123",
+  "password": "12345678"
+}
+
+### 2.2 SQL Injection probe in login (Expected: 401 Unauthorized, no DB error/leak)
+POST {{saxafon_HostAddress}}/api/User/login
+Content-Type: application/json
+
+{
+  "email_or_username": "' OR 1=1--",
+  "password": "' OR '1'='1"
+}
+
+### 2.3 Access protected endpoint WITHOUT Authorization header (Expected: 401 Unauthorized)
+GET {{saxafon_HostAddress}}/api/Resources/getAll
+Accept: application/json
+
+### 2.4 Access protected endpoint WITH tampered/invalid JWT (Expected: 401 Unauthorized)
+GET {{saxafon_HostAddress}}/api/Resources/getAll
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.INVALID_SIGNATURE
+Accept: application/json
+
+
+# ==============================================================================
+# 3. RESOURCES — FUNCTIONAL & ADMIN AUTHORIZATION TESTS
+# ==============================================================================
+
+### 3.1 Get all resources (Expected: 200 OK)
+GET {{saxafon_HostAddress}}/api/Resources/getAll
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 3.2 Get single resource by ID (Expected: 200 OK, or 404 if ID does not exist)
+GET {{saxafon_HostAddress}}/api/Resources/{{resourceId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 3.3 Get available resources (Expected: 200 OK)
+GET {{saxafon_HostAddress}}/api/Resources/getAvailable
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 3.4 Create Room — Privilege Escalation Probe if run as normal USER
+# Current behavior: 201 Created for any authenticated user.
+# Expected once [Authorize(Roles = "ADMIN")] is added: 403 Forbidden for USER, 201 Created for ADMIN.
+POST {{saxafon_HostAddress}}/api/Resources/createroom
+Authorization: Bearer {{badtoken}}
+Content-Type: application/json
+
+{
+  "resource_name": "Lab Room B205",
+  "status": 0,
+  "is_approval_needed": false,
+  "description": "Electronics & Signal Processing Lab",
+  "capacity": 24,
+  "buildingId": "B"
+}
+
+### 3.5 Create Equipment — Privilege Escalation Probe if run as normal USER
+# Expected once [Authorize(Roles = "ADMIN")] is added: 403 Forbidden for USER, 201 Created for ADMIN.
+POST {{saxafon_HostAddress}}/api/Resources/createEquipment
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "resource_name": "Oscilloscope Tektronix TBS1052C",
+  "ParentId": {{parentRoomId}},
+  "status": 0,
+  "is_approval_needed": true,
+  "type": "Oscilloscope",
+  "equipment_model": "TBS1052C",
+  "description": "Dual-channel 50 MHz digital storage oscilloscope",
+  "serial_number": "SN-TEK-2026-001",
+  "inventory_code": "INV-LAB-001"
+}
+
+
+### ==============================================================================
+### 4. RESERVATIONS — FUNCTIONAL, BOUNDARY & CONFLICT TESTS
+### Note: ReservationCreateDTO currently uses property name "prupose".
+### Update start_time / end_time to future timestamps within the current week.
+### ==============================================================================
+
+### 4.1 Get current week reservations for a resource (Expected: 200 OK)
+GET {{saxafon_HostAddress}}/api/Reservation/thisWeek?resourceId={{resourceId}}
+Authorization: Bearer {{usertoken}}
+Accept: application/json
+
+### 4.2 Get all reservations for a resource (Expected: 200 OK)
+GET {{saxafon_HostAddress}}/api/Reservation/resource/{{resourceId}}
+Authorization: Bearer {{usertoken}}
+Accept: application/json
+
+### 4.3 Create a valid reservation (Expected: 201 Created)
+POST {{saxafon_HostAddress}}/api/Reservation/create
+Authorization: Bearer {{usertoken}}
+Content-Type: application/json
+
+{
+  "resourceId": {{resourceId}},
+  "userId": {{userId}},
+  "prupose": "Signal acquisition lab session",
+  "start_time": "2026-12-04T10:00:00",
+  "end_time": "2026-12-04T12:00:00",
+  "expected_attendees": 2
+}
+
+### 4.4 Negative test — Create reservation in the past (Expected: 400 Bad Request)
+POST {{saxafon_HostAddress}}/api/Reservation/create
+Authorization: Bearer {{usertoken}}
+Content-Type: application/json
+
+{
+  "resourceId": {{resourceId}},
+  "userId": {{userId}},
+  "prupose": "Past booking test",
+  "start_time": "2025-01-10T10:00:00",
+  "end_time": "2025-01-10T11:00:00",
+  "expected_attendees": 1
+}
+
+### 4.5 Negative test — End time before start time (Expected: 400 Bad Request)
+POST {{saxafon_HostAddress}}/api/Reservation/create
+Authorization: Bearer {{usertoken}}
+Content-Type: application/json
+
+{
+  "resourceId": {{resourceId}},
+  "userId": {{userId}},
+  "prupose": "Invalid interval test",
+  "start_time": "2026-12-04T15:00:00",
+  "end_time": "2026-12-04T14:00:00",
+  "expected_attendees": 1
+}
+
+### 4.6 Conflict test — Overlapping time slot (Run after 4.3 succeeds; Expected: 409 Conflict if max_concurrent_bookings = 1)
+POST {{saxafon_HostAddress}}/api/Reservation/create
+Authorization: Bearer {{usertoken}}
+Content-Type: application/json
+
+{
+  "resourceId": {{resourceId}},
+  "userId": {{userId}},
+  "prupose": "Overlapping booking test",
+  "start_time": "2026-12-04T11:00:00",
+  "end_time": "2026-12-04T13:00:00",
+  "expected_attendees": 1
+}
+
+### 4.7 Get all reservations for current user (Expected: 200 OK)
+GET {{saxafon_HostAddress}}/api/Reservation/user/{{userId}}
+Authorization: Bearer {{usertoken}}
+Accept: application/json
+
+### 4.8 Get upcoming/current reservations for current user (Expected: 200 OK)
+GET {{saxafon_HostAddress}}/api/Reservation/current/{{userId}}
+Authorization: Bearer {{usertoken}}
+Accept: application/json
+
+### 4.9 Cancel a reservation (Set @reservationId from 4.3 response; Expected: 200 OK)
+POST {{saxafon_HostAddress}}/api/Reservation/cancel
+Authorization: Bearer {{usertoken}}
+Content-Type: application/json
+
+{
+  "id": {{reservationId}},
+  "resourceId": {{resourceId}},
+  "userId": {{userId}}
+}
+
+
+### ==============================================================================
+### 5. USER PROFILE, SETTINGS & IDOR SECURITY PROBES
+### ==============================================================================
+
+### 5.1 Get own user summary (Expected: 200 OK)
+GET {{saxafon_HostAddress}}/api/User/getUserId/{{userId}}
+Authorization: Bearer {{usertoken}}
+Accept: application/json
+
+### 5.2 Get own full profile & settings (Expected: 200 OK)
+GET {{saxafon_HostAddress}}/api/User/{{userId}}/profile
+Authorization: Bearer {{usertoken}}
+Accept: application/json
+
+### 5.3 Update own profile (Expected: 200 OK)
+PUT {{saxafon_HostAddress}}/api/User/{{userId}}/profile
+Authorization: Bearer {{usertoken}}
+Content-Type: application/json
+
+{
+  "first_name": "Test",
+  "last_name": "Student",
+  "user_name": "test.student1",
+  "email": "test1.student@university.edu",
+  "phone_number": "+40712345670"
+}
+
+### 5.4 XSS payload check in profile update (Expected: 200 OK or 400; UI must render escaped text, never execute script)
+PUT {{saxafon_HostAddress}}/api/User/{{userId}}/profile
+Authorization: Bearer {{usertoken}}
+Content-Type: application/json
+
+{
+  "first_name": "<script>alert('xss')</script>",
+  "last_name": "Student",
+  "user_name": "test.student",
+  "email": "test.student@university.edu",
+  "phone_number": "+40712345678"
+}
+
+### 5.5 Update notification & theme settings (theme: 0=SYSTEM, 1=LIGHT, 2=DARK; Expected: 200 OK)
+PUT {{saxafon_HostAddress}}/api/User/{{userId}}/settings
+Authorization: Bearer {{usertoken}}
+Content-Type: application/json
+
+{
+  "email_notifications_enabled": true,
+  "reservation_reminders_enabled": false,
+  "theme": 1
+}
+
+### 5.6 Negative test — Change password with wrong current password (Expected: 400 Bad Request)
+PUT {{saxafon_HostAddress}}/api/User/{{userId}}/password
+Authorization: Bearer {{usertoken}}
+Content-Type: application/json
+
+{
+  "current_password": "testsaxafon",
+  "new_password": "testsaxafon",
+  "confirm_new_password": "testsaxafon"
+}
+
+### 5.7 IDOR Probe — Access ANOTHER user's profile with User A's token
+# Expected once ownership checks are enforced: 403 Forbidden.
+GET {{saxafon_HostAddress}}/api/User/{{otherUserId}}/profile
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 5.8 IDOR Probe — Access ANOTHER user's reservations with User A's token
+# Expected once ownership checks are enforced: 403 Forbidden.
+GET {{saxafon_HostAddress}}/api/Reservation/user/{{otherUserId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 5.9 Admin-only list probe — List all users with User A's token
+# Expected once [Authorize(Roles = "ADMIN")] is enforced: 403 Forbidden for USER.
+GET {{saxafon_HostAddress}}/api/User/getUser
+Authorization: Bearer {{token}}
+Accept: application/json

@@ -1,7 +1,9 @@
 ﻿@page "/register"
+@layout AuthLayout
 @using System.ComponentModel.DataAnnotations
 @inject UserApiClient UserApi
 @inject CurrentUserService CurrentUserService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
 
 <PageTitle>Create account — UniLab</PageTitle>
@@ -129,6 +131,15 @@
     private bool isSubmitting;
     private string? errorMessage;
 
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (authState.User.Identity?.IsAuthenticated == true)
+        {
+            Navigation.NavigateTo("/catalog", replace: true);
+        }
+    }
+
     private async Task HandleRegisterAsync()
     {
         errorMessage = null;
@@ -145,10 +156,10 @@
                 registerModel.Password
             );
 
-            var createdUser = await UserApi.createUserAsync(dto);
+            var authResponse = await UserApi.createUserAsync(dto);
 
-            await CurrentUserService.SetCurrentUserAsync(createdUser.Id);
-            Navigation.NavigateTo("/catalog");
+            await CurrentUserService.SetAuthenticatedUserAsync(authResponse);
+            Navigation.NavigateTo("/catalog", replace: true);
         }
         catch (HttpRequestException)
         {

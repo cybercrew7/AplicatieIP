@@ -1,0 +1,7 @@
+.auth-shell {
+    min-height: 100vh;
+    background-color: #E2E8F0;
+    color: #0F172A;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+}

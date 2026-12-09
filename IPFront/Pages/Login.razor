@@ -1,7 +1,9 @@
 ﻿@page "/login"
+@layout AuthLayout
 @using System.ComponentModel.DataAnnotations
 @inject UserApiClient UserApi
 @inject CurrentUserService CurrentUserService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
 
 <PageTitle>Sign in — UniLab</PageTitle>
@@ -71,6 +73,15 @@
     private bool isSubmitting;
     private string? errorMessage;
 
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (authState.User.Identity?.IsAuthenticated == true)
+        {
+            Navigation.NavigateTo("/catalog", replace: true);
+        }
+    }
+
     private async Task HandleLoginAsync()
     {
         errorMessage = null;
@@ -81,8 +92,8 @@
             var dto = new UserLoginDTO(loginModel.EmailOrUsername.Trim(), loginModel.Password);
             var authResponse = await UserApi.loginUserAsync(dto);
 
-            await CurrentUserService.SetCurrentUserAsync(authResponse.id);
-            Navigation.NavigateTo("/catalog");
+            await CurrentUserService.SetAuthenticatedUserAsync(authResponse);
+            Navigation.NavigateTo("/catalog", replace: true);
         }
         catch (HttpRequestException)
         {

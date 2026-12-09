@@ -13,6 +13,7 @@
                        class="form-input"
                        value="@Form.Date.ToString("yyyy-MM-dd")"
                        min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                       max="@MaxDate?.ToString("yyyy-MM-dd")"
                        @onchange="HandleDateChangedAsync" />
             </div>
 
@@ -112,6 +113,7 @@
     [Parameter, EditorRequired] public BookingFormModel Form { get; set; } = default!;
     [Parameter, EditorRequired] public IReadOnlyList<TimeSpan> AvailableStartTimes { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<TimeSpan> AvailableEndTimes { get; set; } = [];
+    [Parameter] public DateTime? MaxDate { get; set; }
     [Parameter] public int? RoomCapacity { get; set; }
     [Parameter] public bool RequiresApproval { get; set; }
     [Parameter] public bool CanSubmit { get; set; } = true;
@@ -139,7 +141,17 @@
     {
         if (DateTime.TryParse(e.Value?.ToString(), out var parsed))
         {
-            Form.Date = parsed.Date;
+            var date = parsed.Date;
+            if (date < DateTime.Today)
+            {
+                date = DateTime.Today;
+            }
+            if (MaxDate.HasValue && date > MaxDate.Value.Date)
+            {
+                date = MaxDate.Value.Date;
+            }
+
+            Form.Date = date;
             await OnSelectionChanged.InvokeAsync();
         }
     }

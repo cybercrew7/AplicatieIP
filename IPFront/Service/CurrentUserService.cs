@@ -1,22 +1,24 @@
-using Microsoft.JSInterop;
+using System.Net;
 using Shared.DTO;
 
 namespace IPFront.Service
 {
     public class CurrentUserService
     {
-        private const string StorageKey = "unilab_current_user_id";
-
         private readonly UserApiClient userApi;
-        private readonly IJSRuntime jsRuntime;
+        private readonly TokenStorageService tokenStorage;
+        private readonly JwtAuthenticationStateProvider authStateProvider;
         private UserMinDTO? currentUser;
         private Task<UserMinDTO?>? loadTask;
-        private bool storageChecked;
 
-        public CurrentUserService(UserApiClient _userApi, IJSRuntime _jsRuntime)
+        public CurrentUserService(
+            UserApiClient _userApi,
+            TokenStorageService _tokenStorage,
+            JwtAuthenticationStateProvider _authStateProvider)
         {
             userApi = _userApi;
-            jsRuntime = _jsRuntime;
+            tokenStorage = _tokenStorage;
+            authStateProvider = _authStateProvider;
         }
 
         public event Action? OnChange;
@@ -27,27 +29,19 @@ namespace IPFront.Service
 
         public async Task<UserMinDTO?> GetCurrentUserAsync()
         {
-            if (!storageChecked)
-            {
-                storageChecked = true;
-                try
-                {
-                    var stored = await jsRuntime.InvokeAsync<string?>("localStorage.getItem", StorageKey);
-                    if (int.TryParse(stored, out var parsedId) && parsedId > 0)
-                    {
-                        UserId = parsedId;
-                    }
-                }
-                catch
-                {
-                    // Ignore JS interop errors during init
-                }
-            }
+            var token = await tokenStorage.GetTokenAsync();
+            var principal = TokenStorageService.ParseClaimsPrincipalFromJwt(token, out var parsedId);
 
-            if (UserId <= 0)
+            if (principal is null || parsedId <= 0)
             {
+                if (!string.IsNullOrEmpty(token) || UserId != 0 || currentUser is not null)
+                {
+                    await LogoutAsync();
+                }
                 return null;
             }
+
+            UserId = parsedId;
 
             if (currentUser is not null && currentUser.Id == UserId)
             {
@@ -61,25 +55,16 @@ namespace IPFront.Service
             return await loadTask;
         }
 
-        public async Task<UserMinDTO?> SetCurrentUserAsync(int userId)
+        public async Task<UserMinDTO?> SetAuthenticatedUserAsync(UserResponseAuthDTO authResponse)
         {
-            UserId = userId;
-            currentUser = null;
+            await tokenStorage.SetTokenAsync(authResponse.token);
+            UserId = authResponse.id;
+            currentUser = authResponse.user;
             loadTask = null;
-            storageChecked = true;
 
-            try
-            {
-                await jsRuntime.InvokeVoidAsync("localStorage.setItem", StorageKey, userId.ToString());
-            }
-            catch
-            {
-                // Ignore storage errors
-            }
-
-            var loaded = await GetCurrentUserAsync();
+            authStateProvider.NotifyUserAuthentication(authResponse.token);
             OnChange?.Invoke();
-            return loaded;
+            return currentUser;
         }
 
         public async Task LogoutAsync()
@@ -88,15 +73,8 @@ namespace IPFront.Service
             currentUser = null;
             loadTask = null;
 
-            try
-            {
-                await jsRuntime.InvokeVoidAsync("localStorage.removeItem", StorageKey);
-            }
-            catch
-            {
-                // Ignore storage errors
-            }
-
+            await tokenStorage.ClearTokenAsync();
+            authStateProvider.NotifyUserLogout();
             OnChange?.Invoke();
         }
 
@@ -163,6 +141,11 @@ namespace IPFront.Service
             try
             {
                 loaded = await userApi.getUserByIdAsync(UserId);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                await LogoutAsync();
+                return null;
             }
             catch (HttpRequestException)
             {

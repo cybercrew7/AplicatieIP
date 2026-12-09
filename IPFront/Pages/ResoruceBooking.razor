@@ -1,4 +1,5 @@
 ﻿@page "/catalog/{ResourceId:int}"
+@attribute [Authorize]
 @inject NavigationManager NavigationManager
 @inject ResourceApiClient ResourceApi
 @inject ReservationApiClient ReservationApi
@@ -32,12 +33,12 @@
                                         SelectedDate="bookingForm.Date"
                                         SelectedStartTime="bookingForm.StartTime"
                                         SelectedEndTime="bookingForm.EndTime"
-                                        OnWeekChanged="ChangeWeek"
                                         OnSlotRangeSelected="HandleSlotRangeSelected" />
 
                 <BookingDetailsForm Form="bookingForm"
                                     AvailableStartTimes="StartTimeSlots"
                                     AvailableEndTimes="EndTimeSlots"
+                                    MaxDate="CurrentWeekEnd"
                                     RoomCapacity="resource.capacity"
                                     RequiresApproval="resource.is_approval_needed"
                                     CanSubmit="@(resource.status == Status.ACTIVE)"
@@ -65,6 +66,9 @@
     private ResourcesFullDTO? resource;
     private string resourceLocation = "Campus Lab";
     private List<ReservationFullDTO> resourceReservations = [];
+
+    private DateTime CurrentWeekStart => GetStartOfWeek(DateTime.Today);
+    private DateTime CurrentWeekEnd => CurrentWeekStart.AddDays(6);
 
     private DateTime currentWeekStart = GetStartOfWeek(DateTime.Today);
     private BookingFormModel bookingForm = new();
@@ -138,17 +142,15 @@
         }
         else
         {
-            bookingForm.Date = now.Hour >= 19 ? DateTime.Today.AddDays(1) : DateTime.Today;
+            var tomorrow = DateTime.Today.AddDays(1);
+            bookingForm.Date = (now.Hour >= 19 && tomorrow <= CurrentWeekEnd)
+                ? tomorrow
+                : DateTime.Today;
             bookingForm.StartTime = TimeSpan.FromHours(9);
             bookingForm.EndTime = TimeSpan.FromHours(10);
         }
 
-        currentWeekStart = GetStartOfWeek(bookingForm.Date);
-    }
-
-    private void ChangeWeek(int dayOffset)
-    {
-        currentWeekStart = currentWeekStart.AddDays(dayOffset);
+        currentWeekStart = CurrentWeekStart;
     }
 
     private void HandleSlotRangeSelected((DateTime Date, TimeSpan Start, TimeSpan End) selection)
@@ -162,7 +164,16 @@
 
     private void HandleFormSelectionChanged()
     {
-        currentWeekStart = GetStartOfWeek(bookingForm.Date);
+        if (bookingForm.Date.Date < DateTime.Today)
+        {
+            bookingForm.Date = DateTime.Today;
+        }
+        else if (bookingForm.Date.Date > CurrentWeekEnd)
+        {
+            bookingForm.Date = CurrentWeekEnd;
+        }
+
+        currentWeekStart = CurrentWeekStart;
         submissionError = null;
         submissionSuccess = null;
     }
@@ -179,6 +190,12 @@
 
         var start = bookingForm.Date.Date.Add(bookingForm.StartTime);
         var end = bookingForm.Date.Date.Add(bookingForm.EndTime);
+
+        if (bookingForm.Date.Date < CurrentWeekStart || bookingForm.Date.Date > CurrentWeekEnd)
+        {
+            submissionError = "Bookings can only be created within the current week.";
+            return;
+        }
 
         if (start < DateTime.Now)
         {
@@ -223,6 +240,11 @@
         isSubmitting = true;
         try
         {
+            if (CurrentUserService.UserId <= 0)
+            {
+                await CurrentUserService.GetCurrentUserAsync();
+            }
+
             var createDto = new ReservationCreateDTO(
                 resource.Id,
                 CurrentUserService.UserId,

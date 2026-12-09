@@ -6,19 +6,8 @@
 
     <div class="calendar-toolbar">
         <div class="week-navigator">
-            <button type="button"
-                    class="icon-btn"
-                    aria-label="Previous week"
-                    @onclick="() => OnWeekChanged.InvokeAsync(-7)">
-                &lsaquo;
-            </button>
             <span class="week-range-label">@WeekRangeLabel</span>
-            <button type="button"
-                    class="icon-btn"
-                    aria-label="Next week"
-                    @onclick="() => OnWeekChanged.InvokeAsync(7)">
-                &rsaquo;
-            </button>
+            <span class="current-week-badge">Current week</span>
         </div>
 
         <div class="calendar-legend">
@@ -26,7 +15,10 @@
                 <span class="legend-swatch available"></span> Available
             </span>
             <span class="legend-item">
-                <span class="legend-swatch blocked"></span> Blocked
+                <span class="legend-swatch booked"></span> Booked
+            </span>
+            <span class="legend-item">
+                <span class="legend-swatch past"></span> Past
             </span>
             <span class="legend-item">
                 <span class="legend-swatch selected"></span> Selected
@@ -56,25 +48,34 @@
                         <td class="time-cell">@slot.ToString(@"hh\:mm")</td>
                         @foreach (var day in WeekDays)
                         {
-                            var isBlocked = IsSlotBlocked(day, slot);
+                            var isBooked = IsBooked(day, slot);
+                            var isPast = !isBooked && day.Date.Add(slot) < DateTime.Now;
+                            var isBlocked = isBooked || isPast;
                             var isSelected = !isBlocked && IsSlotSelected(day, slot);
-                            var cellCss = isSelected
-                                ? "slot-selected"
-                                : (isBlocked ? "slot-blocked" : "slot-available");
 
-                            <td class="slot-cell @cellCss"
+                            var pillCss = isSelected
+                                ? "selected"
+                                : (isBooked ? "booked" : (isPast ? "past" : "available"));
+
+                            <td class="slot-cell @(isBlocked ? "is-blocked" : "is-interactive")"
                                 @onclick="() => HandleSlotClickAsync(day, slot, isBlocked)">
-                                @if (isSelected && slot == SelectedStartTime)
-                                {
-                                    <div class="slot-label-group">
-                                        <span>Selected</span>
-                                        <small>@SelectedStartTime.ToString(@"hh\:mm")–@SelectedEndTime.ToString(@"hh\:mm")</small>
-                                    </div>
-                                }
-                                else if (isBlocked && IsBooked(day, slot))
-                                {
-                                    <span class="slot-label">Booked</span>
-                                }
+                                <div class="slot-pill @pillCss" title="@GetSlotTooltip(day, slot, isBooked, isPast)">
+                                    @if (isSelected && slot == SelectedStartTime)
+                                    {
+                                        <div class="slot-label-group">
+                                            <span>Selected</span>
+                                            <small>@SelectedStartTime.ToString(@"hh\:mm")–@SelectedEndTime.ToString(@"hh\:mm")</small>
+                                        </div>
+                                    }
+                                    else if (isBooked)
+                                    {
+                                        <span class="slot-label">Booked</span>
+                                    }
+                                    else if (isPast)
+                                    {
+                                        <span class="slot-label slot-label-past">&mdash;</span>
+                                    }
+                                </div>
                             </td>
                         }
                     </tr>
@@ -99,7 +100,6 @@
     [Parameter] public TimeSpan SelectedStartTime { get; set; }
     [Parameter] public TimeSpan SelectedEndTime { get; set; }
 
-    [Parameter] public EventCallback<int> OnWeekChanged { get; set; }
     [Parameter] public EventCallback<(DateTime Date, TimeSpan Start, TimeSpan End)> OnSlotRangeSelected { get; set; }
 
     private List<DateTime> WeekDays => Enumerable.Range(0, 7)
@@ -142,6 +142,14 @@
         => day.Date == SelectedDate.Date
            && slot >= SelectedStartTime
            && slot < SelectedEndTime;
+
+    private static string GetSlotTooltip(DateTime day, TimeSpan slot, bool isBooked, bool isPast)
+    {
+        var range = $"{day:ddd dd MMM} {slot:hh\\:mm}–{slot.Add(TimeSpan.FromHours(1)):hh\\:mm}";
+        if (isBooked) return $"{range} — Booked";
+        if (isPast) return $"{range} — Past";
+        return $"{range} — Available";
+    }
 
     private async Task HandleSlotClickAsync(DateTime day, TimeSpan slot, bool isBlocked)
     {
