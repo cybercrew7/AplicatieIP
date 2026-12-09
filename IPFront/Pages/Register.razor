@@ -1,7 +1,9 @@
 ﻿@page "/register"
+@layout AuthLayout
 @using System.ComponentModel.DataAnnotations
 @inject UserApiClient UserApi
 @inject CurrentUserService CurrentUserService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
 
 <PageTitle>Create account — UniLab</PageTitle>
@@ -124,198 +126,19 @@
     </div>
 </div>
 
-<style>
-    .auth-page {
-        min-height: calc(100vh - 64px);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 32px 16px;
-        background-color: #FAFAFA;
-    }
-
-    .auth-card {
-        width: 100%;
-        max-width: 520px;
-        background-color: #FFFFFF;
-        border: 1px solid #E5E7EB;
-        border-radius: 12px;
-        padding: 32px;
-        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
-    }
-
-    .auth-brand {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 24px;
-    }
-
-    .auth-logo-box {
-        width: 32px;
-        height: 32px;
-        background-color: #111827;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .auth-logo-img {
-        width: 18px;
-        height: 18px;
-        filter: brightness(0) invert(1);
-    }
-
-    .auth-brand-text {
-        display: flex;
-        flex-direction: column;
-        line-height: 1.1;
-    }
-
-    .auth-brand-name {
-        font-size: 15px;
-        font-weight: 700;
-        color: #111827;
-    }
-
-    .auth-brand-sub {
-        font-size: 9px;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        color: #6B7280;
-    }
-
-    .auth-header {
-        margin-bottom: 24px;
-    }
-
-    .auth-title {
-        font-size: 22px;
-        font-weight: 600;
-        color: #111827;
-        margin: 0 0 6px 0;
-    }
-
-    .auth-subtitle {
-        font-size: 13px;
-        color: #6B7280;
-        margin: 0;
-        line-height: 1.5;
-    }
-
-    .auth-alert {
-        padding: 10px 14px;
-        border-radius: 8px;
-        font-size: 13px;
-        margin-bottom: 18px;
-    }
-
-    .auth-alert-error {
-        background-color: #FEF2F2;
-        border: 1px solid #FECACA;
-        color: #B91C1C;
-    }
-
-    .auth-form {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-    }
-
-    .form-row-two {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-    }
-
-    .form-group {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    }
-
-    .form-label {
-        font-size: 13px;
-        font-weight: 500;
-        color: #374151;
-    }
-
-    .form-optional {
-        font-weight: 400;
-        color: #9CA3AF;
-    }
-
-    .form-input {
-        height: 40px;
-        padding: 0 12px;
-        border: 1px solid #E5E7EB;
-        border-radius: 8px;
-        font-size: 14px;
-        color: #111827;
-        background-color: #FFFFFF;
-    }
-
-    .form-input:focus {
-        outline: none;
-        border-color: #111827;
-        box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08);
-    }
-
-    .field-error {
-        font-size: 12px;
-        color: #DC2626;
-    }
-
-    .btn-auth-primary {
-        margin-top: 4px;
-        height: 42px;
-        width: 100%;
-        border: none;
-        border-radius: 8px;
-        background-color: #111827;
-        color: #FFFFFF;
-        font-size: 14px;
-        font-weight: 500;
-        cursor: pointer;
-    }
-
-    .btn-auth-primary:hover:not(:disabled) {
-        background-color: #1F2937;
-    }
-
-    .btn-auth-primary:disabled {
-        opacity: 0.65;
-        cursor: not-allowed;
-    }
-
-    .auth-footer {
-        margin-top: 22px;
-        padding-top: 18px;
-        border-top: 1px solid #F3F4F6;
-        text-align: center;
-        font-size: 13px;
-        color: #6B7280;
-        display: flex;
-        justify-content: center;
-        gap: 6px;
-    }
-
-    .auth-link {
-        color: #111827;
-        font-weight: 600;
-        text-decoration: none;
-    }
-
-    .auth-link:hover {
-        text-decoration: underline;
-    }
-</style>
-
 @code {
     private readonly RegisterFormModel registerModel = new();
     private bool isSubmitting;
     private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (authState.User.Identity?.IsAuthenticated == true)
+        {
+            Navigation.NavigateTo("/catalog", replace: true);
+        }
+    }
 
     private async Task HandleRegisterAsync()
     {
@@ -333,10 +156,10 @@
                 registerModel.Password
             );
 
-            var createdUser = await UserApi.createUserAsync(dto);
+            var authResponse = await UserApi.createUserAsync(dto);
 
-            await CurrentUserService.SetCurrentUserAsync(createdUser.Id);
-            Navigation.NavigateTo("/catalog");
+            await CurrentUserService.SetAuthenticatedUserAsync(authResponse);
+            Navigation.NavigateTo("/catalog", replace: true);
         }
         catch (HttpRequestException)
         {

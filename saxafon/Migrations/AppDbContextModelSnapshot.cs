@@ -156,6 +156,10 @@ namespace saxafon.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
+                    b.Property<bool>("email_notifications_enabled")
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("first_name")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -185,10 +189,20 @@ namespace saxafon.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
+                    b.Property<bool>("reservation_reminders_enabled")
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("role")
                         .IsRequired()
                         .HasMaxLength(25)
                         .HasColumnType("varchar(25)");
+
+                    b.Property<string>("theme")
+                        .IsRequired()
+                        .HasMaxLength(25)
+                        .HasColumnType("varchar(25)")
+                        .HasDefaultValue("SYSTEM");
 
                     b.Property<DateTime>("updated_at")
                         .HasColumnType("datetime(6)");

@@ -50,7 +50,10 @@ namespace Shared.DTO
     );
 
     public record UserResponseAuthDTO(
-        int id
+        int id,
+        string token,
+        DateTime expires_at,
+        UserMinDTO user
     );
 
 

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using saxafon.Models;
 using saxafon.Services;
 using Shared.DTO;
@@ -8,6 +9,7 @@ namespace saxafon.Controllers
 {
 
     [ApiController]
+    [Authorize]
     [Route("api/[controller]")]
     public class UserController : ControllerBase
     {
@@ -38,13 +40,15 @@ namespace saxafon.Controllers
             return Ok(user);
         }
 
+        [AllowAnonymous]
         [HttpPost("register")]
-        public async Task<ActionResult<UserMinDTO>> createUser(UserRegisterDTO userRegisterDTO)
+        public async Task<ActionResult<UserResponseAuthDTO>> createUser(UserRegisterDTO userRegisterDTO)
         {
-            var user = await userService.CreateUser(userRegisterDTO);
-            return CreatedAtAction(nameof(getUserById), new { id = user.Id }, user);
+            var authResponse = await userService.CreateUser(userRegisterDTO);
+            return CreatedAtAction(nameof(getUserById), new { id = authResponse.id }, authResponse);
         }
 
+        [AllowAnonymous]
         [HttpPost("login")]
         public async Task<ActionResult<UserResponseAuthDTO>> loginUser( UserLoginDTO userLogin)
         {

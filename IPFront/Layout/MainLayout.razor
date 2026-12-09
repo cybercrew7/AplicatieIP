@@ -1,13 +1,22 @@
 ﻿@inherits LayoutComponentBase
 @implements IDisposable
 @inject CurrentUserService CurrentUserService
+@inject NavigationManager Navigation
 
 <div class="unilab-shell">
     <SideNav />
 
     <div class="main-wrapper">
         <header class="top-header">
-            <UserAvatar dateUtilizator="currentUser" />
+            <div class="header-actions">
+                <UserAvatar dateUtilizator="currentUser" />
+                @if (currentUser is not null)
+                {
+                    <button type="button" class="btn-sign-out" @onclick="HandleLogoutAsync">
+                        Sign out
+                    </button>
+                }
+            </div>
         </header>
 
         <main class="page-body">
@@ -24,6 +33,12 @@
         // Subscribe before the first await so an update made while loading is not missed.
         CurrentUserService.OnChange += HandleCurrentUserChanged;
         currentUser = await CurrentUserService.GetCurrentUserAsync();
+    }
+
+    private async Task HandleLogoutAsync()
+    {
+        await CurrentUserService.LogoutAsync();
+        Navigation.NavigateTo("/login", replace: true);
     }
 
     private void HandleCurrentUserChanged()

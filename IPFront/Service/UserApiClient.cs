@@ -32,11 +32,11 @@ namespace IPFront.Service
         }
 
         /// <summary>Registers a new user.</summary>
-        public async Task<UserMinDTO> createUserAsync(UserRegisterDTO userRegisterDTO)
+        public async Task<UserResponseAuthDTO> createUserAsync(UserRegisterDTO userRegisterDTO)
         {
             var response = await httpClient.PostAsJsonAsync("api/User/register", userRegisterDTO);
             response.EnsureSuccessStatusCode();
-            return await response.Content.ReadFromJsonAsync<UserMinDTO>()
+            return await response.Content.ReadFromJsonAsync<UserResponseAuthDTO>()
                 ?? throw new InvalidOperationException("The server returned an empty registration response.");
         }
 
