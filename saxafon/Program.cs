@@ -46,7 +46,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 
-var clientAdress = builder.Configuration["ClientAdressURL:ClientAdress"] ?? throw new InvalidOperationException("ClientBaseUrl is missing in appsettings.json");
+var clientAdress = builder.Configuration["ClientAdressURL"] ?? throw new InvalidOperationException("ClientBaseUrl is missing in appsettings.json");
 
 var AllowCors = "AllowBlazorClient";
 builder.Services.AddCors(options =>
