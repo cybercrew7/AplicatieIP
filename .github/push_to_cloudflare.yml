@@ -1,0 +1,29 @@
+name: Deploy project
+
+on:
+  push:
+    branches: 
+        - schimbari-securitate
+
+
+jobs: 
+  deploy:
+    runs-on : unbuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish Blazor WebAssembly
+        run: dotnet publish IPFront/IPFront.csproj -c Release  -o publish
+
+          - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy publish/wwwroot --project-name=unilab-front
