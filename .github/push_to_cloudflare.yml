@@ -2,13 +2,13 @@ name: Deploy project
 
 on:
   push:
-    branches: 
-        - schimbari-securitate
+    branches:
+      - schimbari-securitate
+  workflow_dispatch:
 
-
-jobs: 
+jobs:
   deploy:
-    runs-on : unbuntu-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -19,11 +19,11 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Publish Blazor WebAssembly
-        run: dotnet publish IPFront/IPFront.csproj -c Release  -o publish
+        run: dotnet publish IPFront/IPFront.csproj -c Release -o publish
 
-          - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy publish/wwwroot --project-name=unilab-front
+          command: deploy
