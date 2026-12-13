@@ -80,6 +80,7 @@ namespace IPFront.Service
 
         public async Task<ApiResult<UserProfileDTO>> GetProfileAsync()
         {
+            await EnsureUserIdAsync();
             var result = await userApi.GetUserProfileAsync(UserId);
             if (result.IsSuccess)
             {
@@ -90,6 +91,7 @@ namespace IPFront.Service
 
         public async Task<ApiResult<UserProfileDTO>> UpdateProfileAsync(UpdateUserProfileDTO profile)
         {
+            await EnsureUserIdAsync();
             var result = await userApi.UpdateUserProfileAsync(UserId, profile);
             if (result.IsSuccess)
             {
@@ -100,6 +102,7 @@ namespace IPFront.Service
 
         public async Task<ApiResult<UserProfileDTO>> UpdateSettingsAsync(UpdateUserSettingsDTO settings)
         {
+            await EnsureUserIdAsync();
             var result = await userApi.UpdateUserSettingsAsync(UserId, settings);
             if (result.IsSuccess)
             {
@@ -108,8 +111,19 @@ namespace IPFront.Service
             return result;
         }
 
-        public Task<ApiResult> ChangePasswordAsync(ChangePasswordDTO password)
-            => userApi.ChangePasswordAsync(UserId, password);
+        public async Task<ApiResult> ChangePasswordAsync(ChangePasswordDTO password)
+        {
+            await EnsureUserIdAsync();
+            return await userApi.ChangePasswordAsync(UserId, password);
+        }
+
+        private async Task EnsureUserIdAsync()
+        {
+            if (UserId <= 0)
+            {
+                await GetCurrentUserAsync();
+            }
+        }
 
         public void ApplyProfile(UserProfileDTO profile)
         {

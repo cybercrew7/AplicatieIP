@@ -1,5 +1,5 @@
 ﻿@page "/user"
-@attribute [Authorize]
+@attribute [Authorize(Roles = "ADMIN")]
 
 @inject UserApiClient UserService
 <h3>User</h3>
