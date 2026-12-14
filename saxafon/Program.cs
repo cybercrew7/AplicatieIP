@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -38,12 +39,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = jwtIssuer,
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            NameClaimType = ClaimTypes.Name,
+            RoleClaimType = ClaimTypes.Role,
             ClockSkew = TimeSpan.FromMinutes(1)
         };
     });
 builder.Services.AddAuthorization();
 
-var clientAdress = builder.Configuration["ClientAdressURL:ClientAdress"] ?? throw new InvalidOperationException("ClientBaseUrl is missing in appsettings.json");
+var clientAdress = builder.Configuration["ClientAdressURL"] ?? throw new InvalidOperationException("ClientBaseUrl is missing in appsettings.json");
 
 var AllowCors = "AllowBlazorClient";
 builder.Services.AddCors(options =>

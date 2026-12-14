@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Shared;
 using Shared.DTO;
+using saxafon.Security;
 using saxafon.Services;
 
 namespace saxafon.Controllers
@@ -17,6 +19,7 @@ namespace saxafon.Controllers
         }
 
 
+        [Authorize(Roles = nameof(Role.ADMIN))]
         [HttpGet("getAll")]
         public async Task<ActionResult<IEnumerable<ReservationFullDTO>>> getAllReservationApi() {
             var result = await  reservationService.GetAllReservations();
@@ -25,9 +28,18 @@ namespace saxafon.Controllers
 
         [HttpGet("{id:int}")]
         public async Task<ActionResult<ReservationFullDTO>> getReservationByIdApi(int id) {
+            if (!User.TryGetUserId(out _))
+            {
+                return Unauthorized();
+            }
+
             var result = await reservationService.GetReservationById(id);
             if (result == null) {
                 return NotFound();
+            }
+            if (!User.IsOwnerOrAdmin(result.userId))
+            {
+                return Forbid();
             }
             return Ok(result);
         }
@@ -35,8 +47,34 @@ namespace saxafon.Controllers
         [HttpGet("resource/{resourceId:int}")]
         public async Task<ActionResult<IEnumerable<ReservationFullDTO>>> getReservationByResourceIdApi(int resourceId)
         {
+            if (!User.TryGetUserId(out var currentUserId))
+            {
+                return Unauthorized();
+            }
+
             var result = await reservationService.GetReservationByResourceId(resourceId);
-            return Ok(result);
+            if (User.IsAdmin())
+            {
+                return Ok(result);
+            }
+
+            // Non-admins only see slot availability metadata for other users' bookings (no userId/purpose/review PII).
+            var sanitized = result.Select(r => r.userId == currentUserId
+                ? r
+                : new ReservationFullDTO(
+                    r.id,
+                    r.resourceId,
+                    0,
+                    null,
+                    r.status_rezervare,
+                    r.start_time,
+                    r.end_time,
+                    default,
+                    null,
+                    null,
+                    null,
+                    null));
+            return Ok(sanitized);
         }
 
 
@@ -44,6 +82,15 @@ namespace saxafon.Controllers
         [HttpGet("user/{userId:int}")]
         public async Task<ActionResult<IEnumerable<ReservationFullDTO>>> geAlltReservationByUserIdApi(int userId)
         {
+            if (!User.TryGetUserId(out _))
+            {
+                return Unauthorized();
+            }
+            if (!User.IsOwnerOrAdmin(userId))
+            {
+                return Forbid();
+            }
+
             var result = await reservationService.GetAllReservationByUserId(userId);
             return Ok(result);
         }
@@ -53,16 +100,40 @@ namespace saxafon.Controllers
         [HttpGet("current/{userId:int}")]
         public async Task<ActionResult<IEnumerable<ReservationFullDTO>>> GetCurrentReservationByUserIdApi(int userId)
         {
+            if (!User.TryGetUserId(out _))
+            {
+                return Unauthorized();
+            }
+            if (!User.IsOwnerOrAdmin(userId))
+            {
+                return Forbid();
+            }
+
             var result = await reservationService.GetCurrentReservationByUserId(userId);
             return Ok(result);
         }
 
         [HttpPost("cancel")]
         public async Task<ActionResult<ReservationCancelResponseDTO>> CancelReservationApi(ReservationCancelDTO reservation) { 
+            if (!User.TryGetUserId(out var currentUserId))
+            {
+                return Unauthorized();
+            }
+
+            var isAdmin = User.IsAdmin();
+            if (!isAdmin && reservation.userId != currentUserId)
+            {
+                return Forbid();
+            }
+
             try
             {
-                var result = await reservationService.CancelReservation(reservation);
+                var result = await reservationService.CancelReservation(reservation, currentUserId, isAdmin);
                 return Ok(result);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
             }
             catch (KeyNotFoundException ex)
             {
@@ -80,6 +151,17 @@ namespace saxafon.Controllers
 
         [HttpPost("create")]
         public async Task<ActionResult<ReservationFullDTO>> CreateReservationApi(ReservationCreateDTO reservation) {
+            if (!User.TryGetUserId(out var currentUserId))
+            {
+                return Unauthorized();
+            }
+
+            var isAdmin = User.IsAdmin();
+            if (!isAdmin && reservation.userId != currentUserId)
+            {
+                return Forbid();
+            }
+
             try
             {
                 var result = await reservationService.CreateReservation(reservation);

@@ -8,8 +8,8 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-var apiBaseUrl = builder.Configuration["WebApiURL:ApiBaseUrl"]
-    ?? "https://localhost:7196" ?? throw new InvalidOperationException("ApiBaseUrl is missing in appsettings.json");
+var apiBaseUrl = builder.Configuration["WebApiURL"]
+     ?? throw new InvalidOperationException("ApiBaseUrl is missing in appsettings.json");
 Console.WriteLine("apiBaseUrl" + apiBaseUrl);
 
 builder.Services.AddAuthorizationCore();

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Shared;
 using Shared.DTO;
 using saxafon.Models;
 using saxafon.Services;
@@ -41,6 +42,7 @@ namespace saxafon.Controllers
             return Ok(resources);
         }
 
+        [Authorize(Roles = nameof(Role.ADMIN))]
         [HttpPost("createroom")]
         public async Task<ActionResult<ResourcesMinimalDTO>> CreateResourceApi(ResourcesRoomCreateDTO resourceCreateDTO)
         {
@@ -48,6 +50,7 @@ namespace saxafon.Controllers
             return CreatedAtAction(nameof(GetResourceByIdApi), new { id = resource.Id }, resource);
         }
 
+        [Authorize(Roles = nameof(Role.ADMIN))]
         [HttpPost("createEquipment")]
         public async Task<ActionResult<ResourcesMinimalDTO>> CreateEquipmentApi(ResourcesEquipmentCreateDTO resourceCreateDTO)
         {

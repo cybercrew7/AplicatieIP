@@ -14,7 +14,7 @@ namespace saxafon.Services
          Task<IEnumerable<ReservationFullDTO>> GetReservationByResourceId(int resourceId);
          Task<IEnumerable<ReservationFullDTO>> GetAllReservationByUserId(int UserID);
         Task<IEnumerable<ReservationFullDTO>> GetCurrentReservationByUserId(int UserId);
-        Task<ReservationCancelResponseDTO> CancelReservation(ReservationCancelDTO reservation);
+        Task<ReservationCancelResponseDTO> CancelReservation(ReservationCancelDTO reservation, int authenticatedUserId, bool isAdmin);
         Task<IEnumerable<ReservationViewDTO>> ShowCurrentWeekReservations(int resoruceId);
 
         Task<ReservationFullDTO> CreateReservation(ReservationCreateDTO reservation);
@@ -71,14 +71,19 @@ namespace saxafon.Services
             return await context.Reservations.Where(r => r.end_time > DateTime.UtcNow && r.UserId == UserId).Select(ToFullDTO).ToListAsync();
         }
 
-        public async Task<ReservationCancelResponseDTO> CancelReservation(ReservationCancelDTO reservation) {
+        public async Task<ReservationCancelResponseDTO> CancelReservation(ReservationCancelDTO reservation, int authenticatedUserId, bool isAdmin) {
 
            
-            var query = await context.Reservations.Where(r => r.Id == reservation.id && r.UserId == reservation.userId).FirstOrDefaultAsync();
+            var query = await context.Reservations.FirstOrDefaultAsync(r => r.Id == reservation.id);
 
             if (query == null)
             {
                 throw new KeyNotFoundException("Reservation not found.");
+            }
+
+            if (!isAdmin && (reservation.userId != authenticatedUserId || query.UserId != authenticatedUserId))
+            {
+                throw new UnauthorizedAccessException("You are not authorized to cancel this reservation.");
             }
 
             query.status_rezervare = Shared.ReservationStatus.CANCELED;
@@ -111,6 +116,20 @@ namespace saxafon.Services
         {
             if (reservation.end_time <= reservation.start_time) { 
                 throw new ArgumentException("End time must be greater than start time.");
+            }
+
+            var startUtc = reservation.start_time.Kind == DateTimeKind.Utc
+                ? reservation.start_time
+                : DateTime.SpecifyKind(reservation.start_time, DateTimeKind.Local).ToUniversalTime();
+            if (startUtc < DateTime.UtcNow)
+            {
+                throw new ArgumentException("Cannot create a booking in the past.");
+            }
+
+            var userExists = await context.Users.AnyAsync(u => u.Id == reservation.userId && u.deleted_at == null);
+            if (!userExists)
+            {
+                throw new KeyNotFoundException("User not found.");
             }
 
             var resource = await context.Resources.FirstOrDefaultAsync(r => r.Id == reservation.resourceId && r.deleted_at == null);

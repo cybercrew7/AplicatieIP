@@ -1,0 +1,12 @@
+{
+  "observability": {
+    "enabled": false
+  },
+  "name": "aplicatieip",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./publish/wwwroot",
+    "not_found_handling": "single-page-application"
+  }
+
+}

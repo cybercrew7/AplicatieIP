@@ -231,6 +231,11 @@
 
         try
         {
+            if (CurrentUserService.UserId <= 0)
+            {
+                await CurrentUserService.GetCurrentUserAsync();
+            }
+
             var reservationsTask = ReservationApi.getAllReservationByUserIdAsync(CurrentUserService.UserId);
             var resourcesTask = ResourceApi.GetAllResourcesAsync();
             await Task.WhenAll(reservationsTask, resourcesTask);
