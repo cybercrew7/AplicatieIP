@@ -1,8 +1,8 @@
 .unilab-shell {
     display: flex;
     min-height: 100vh;
-    background-color: #E2E8F0;
-    color: #0F172A;
+    background-color: var(--bg-e2e8f0);
+    color: var(--fg-0f172a);
     font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
     font-size: 14px;
 }
@@ -16,8 +16,8 @@
 
 .top-header {
     height: 64px;
-    background: linear-gradient(90deg, #EEF2FF 0%, #E0E7FF 100%);
-    border-bottom: 2px solid #A5B4FC;
+    background: linear-gradient(90deg, var(--bg-eef2ff) 0%, var(--bg-e0e7ff) 100%);
+    border-bottom: 2px solid var(--bd-a5b4fc);
     box-shadow: 0 2px 10px rgba(79, 70, 229, 0.08);
     display: flex;
     align-items: center;
@@ -105,9 +105,9 @@
 }
 
 .btn-sign-out {
-    background-color: #FFFFFF;
-    color: #334155;
-    border: 1px solid #CBD5E1;
+    background-color: var(--bg-ffffff);
+    color: var(--fg-334155);
+    border: 1px solid var(--bd-cbd5e1);
     border-radius: 8px;
     padding: 7px 14px;
     font-size: 0.84rem;
@@ -118,9 +118,9 @@
 }
 
     .btn-sign-out:hover {
-        background-color: #F8FAFC;
-        border-color: #94A3B8;
-        color: #0F172A;
+        background-color: var(--bg-f8fafc);
+        border-color: var(--bd-94a3b8);
+        color: var(--fg-0f172a);
     }
 
 .page-body {

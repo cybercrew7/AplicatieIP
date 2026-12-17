@@ -1,6 +1,6 @@
 .resource-info-card {
-    background-color: #ffffff;
-    border: 1px solid #e4e4e7;
+    background-color: var(--bg-ffffff);
+    border: 1px solid var(--bd-e4e4e7);
     border-radius: 10px;
     padding: 1.5rem;
     display: flex;
@@ -19,7 +19,7 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #71717a;
+    color: var(--fg-71717a);
 }
 
 .resource-title {
@@ -32,7 +32,7 @@
 .resource-description {
     margin: 0.25rem 0 0 0;
     font-size: 0.875rem;
-    color: #52525b;
+    color: var(--fg-52525b);
     line-height: 1.5;
 }
 
@@ -43,11 +43,11 @@
     align-self: flex-start;
     margin-top: 0.5rem;
     padding: 0.4rem 0.75rem;
-    background-color: #f4f4f5;
+    background-color: var(--bg-f4f4f5);
     border-radius: 6px;
     font-size: 0.8rem;
     font-weight: 500;
-    color: #3f3f46;
+    color: var(--fg-3f3f46);
 }
 
 .badge-icon {
@@ -58,7 +58,7 @@
 
 .section-divider {
     border: none;
-    border-top: 1px solid #f4f4f5;
+    border-top: 1px solid var(--bd-f4f4f5);
     margin: 0;
 }
 
@@ -83,7 +83,7 @@
 }
 
 .spec-key {
-    color: #71717a;
+    color: var(--fg-71717a);
 }
 
 .spec-value {
@@ -105,7 +105,7 @@
     flex-direction: column;
     gap: 0.5rem;
     font-size: 0.85rem;
-    color: #52525b;
+    color: var(--fg-52525b);
 }
 @media (max-width: 640px) {
     .resource-info-card {

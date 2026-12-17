@@ -8,6 +8,27 @@
     --ul-border: #CBD5E1;
     --ul-text: #0F172A;
     --ul-text-muted: #475569;
+    --ul-border-soft: #E2E8F0;
+    --ul-code-bg: #F0FDFA;
+    --ul-loading-text: #312E81;
+}
+
+/* Dark theme: applied by wwwroot/js/theme.js via <html data-theme="dark">.
+   Component colours come from wwwroot/css/theme-tokens.css. */
+[data-theme="dark"] {
+    color-scheme: dark;
+    --ul-primary: #818CF8;
+    --ul-primary-hover: #A5B4FC;
+    --ul-primary-soft: #1E1B4B;
+    --ul-accent: #2DD4BF;
+    --ul-bg: #0F172A;
+    --ul-surface: #1E293B;
+    --ul-border: #334155;
+    --ul-text: #E2E8F0;
+    --ul-text-muted: #94A3B8;
+    --ul-border-soft: #334155;
+    --ul-code-bg: #134E4A;
+    --ul-loading-text: #C7D2FE;
 }
 
 html, body {
@@ -70,7 +91,7 @@ a, .btn-link {
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-select:focus, .form-check-input:focus {
     border-color: var(--ul-primary);
-    box-shadow: 0 0 0 0.15rem #FFFFFF, 0 0 0 0.3rem rgba(79, 70, 229, 0.32);
+    box-shadow: 0 0 0 0.15rem var(--ul-surface), 0 0 0 0.3rem rgba(79, 70, 229, 0.32);
 }
 
 .form-control, .form-select {
@@ -82,7 +103,7 @@ a, .btn-link {
 
 .card {
     background-color: var(--ul-surface);
-    border: 1px solid #E2E8F0;
+    border: 1px solid var(--ul-border-soft);
     border-radius: 12px;
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
 }
@@ -173,7 +194,7 @@ a, .btn-link {
     position: absolute;
     text-align: center;
     font-weight: bold;
-    color: #312E81;
+    color: var(--ul-loading-text);
     inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
 }
 
@@ -182,8 +203,8 @@ a, .btn-link {
     }
 
 code {
-    color: #0D9488;
-    background-color: #F0FDFA;
+    color: var(--ul-accent);
+    background-color: var(--ul-code-bg);
     padding: 0.15rem 0.35rem;
     border-radius: 4px;
 }

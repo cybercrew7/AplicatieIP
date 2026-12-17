@@ -1,6 +1,6 @@
 .workspace-card {
-    background-color: #ffffff;
-    border: 1px solid #e4e4e7;
+    background-color: var(--bg-ffffff);
+    border: 1px solid var(--bd-e4e4e7);
     border-radius: 10px;
     padding: 1.5rem;
 }
@@ -20,7 +20,7 @@
 
 .muted-meta {
     font-size: 0.8rem;
-    color: #71717a;
+    color: var(--fg-71717a);
 }
 
 .booking-form {
@@ -44,7 +44,7 @@
     .form-field label {
         font-size: 0.8rem;
         font-weight: 500;
-        color: #3f3f46;
+        color: var(--fg-3f3f46);
     }
 
 .form-input,
@@ -52,11 +52,11 @@
 .form-textarea {
     width: 100%;
     padding: 0.55rem 0.75rem;
-    border: 1px solid #d4d4d8;
+    border: 1px solid var(--bd-d4d4d8);
     border-radius: 6px;
     font-size: 0.875rem;
-    background-color: #ffffff;
-    color: #18181b;
+    background-color: var(--bg-ffffff);
+    color: var(--fg-18181b);
     box-sizing: border-box;
 }
 
@@ -97,7 +97,7 @@
 
 .duration-summary {
     font-size: 0.875rem;
-    color: #3f3f46;
+    color: var(--fg-3f3f46);
     white-space: nowrap;
     margin-left: auto;
     padding-bottom: 0.45rem;
@@ -114,15 +114,15 @@
 }
 
     .submission-feedback.error {
-        background-color: #fef2f2;
-        border: 1px solid #fecaca;
-        color: #b91c1c;
+        background-color: var(--bg-fef2f2);
+        border: 1px solid var(--bd-fecaca);
+        color: var(--fg-b91c1c);
     }
 
     .submission-feedback.success {
-        background-color: #ecfdf5;
-        border: 1px solid #a7f3d0;
-        color: #065f46;
+        background-color: var(--bg-ecfdf5);
+        border: 1px solid var(--bd-a7f3d0);
+        color: var(--fg-065f46);
     }
 
 .feedback-link {
@@ -138,7 +138,7 @@
     justify-content: space-between;
     gap: 1rem;
     padding-top: 0.5rem;
-    border-top: 1px solid #f4f4f5;
+    border-top: 1px solid var(--bd-f4f4f5);
 }
 
 .approval-note {
@@ -146,15 +146,15 @@
     align-items: center;
     gap: 0.45rem;
     font-size: 0.8rem;
-    color: #71717a;
+    color: var(--fg-71717a);
 }
 
 .btn-submit {
     padding: 0.7rem 1.35rem;
     border: none;
     border-radius: 8px;
-    background-color: #27272a;
-    color: #ffffff;
+    background-color: var(--bg-27272a);
+    color: var(--fg-ffffff);
     font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
@@ -162,7 +162,7 @@
 }
 
     .btn-submit:hover:not(:disabled) {
-        background-color: #18181b;
+        background-color: var(--bg-18181b);
     }
 
     .btn-submit:disabled {

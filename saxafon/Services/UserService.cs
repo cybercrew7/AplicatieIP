@@ -29,6 +29,9 @@ namespace saxafon.Services
 
         /// <summary>Verifies the current password, then stores a hash of the new one.</summary>
         Task<UserOperationResult<bool>> ChangePassword(int userId, ChangePasswordDTO dto);
+
+        /// <summary>Admin: changes another user's role. An admin cannot change their own role.</summary>
+        Task<UserOperationResult<UserMinDTO>> SetRole(int adminUserId, int userId, Shared.Role role);
     }
     public class UserService : IUserService
     {

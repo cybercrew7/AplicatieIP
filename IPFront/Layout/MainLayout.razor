@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject CurrentUserService CurrentUserService
 @inject NavigationManager Navigation
+@inject ThemeService ThemeService
 
 <div class="unilab-shell">
     <SideNav IsOpen="isMobileNavOpen" OnClose="CloseMobileNav" />
@@ -54,6 +55,23 @@
         CurrentUserService.OnChange += HandleCurrentUserChanged;
         Navigation.LocationChanged += HandleLocationChanged;
         currentUser = await CurrentUserService.GetCurrentUserAsync();
+        await SyncThemeAsync();
+    }
+
+    // The saved preference lives on the server; mirror it on this device so a theme
+    // chosen elsewhere (or before a fresh sign-in) is applied here too.
+    private async Task SyncThemeAsync()
+    {
+        if (currentUser is null)
+        {
+            return;
+        }
+
+        var profile = await CurrentUserService.GetProfileAsync();
+        if (profile.IsSuccess)
+        {
+            await ThemeService.ApplyAsync(profile.Value.theme);
+        }
     }
 
     private void ToggleMobileNav() => isMobileNavOpen = !isMobileNavOpen;
