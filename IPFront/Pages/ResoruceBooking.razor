@@ -29,6 +29,7 @@
                 <WeeklyAvailabilityGrid WeekStartDate="currentWeekStart"
                                         TimeSlots="StartTimeSlots"
                                         Reservations="resourceReservations"
+                                        BlockedIntervals="resourceBlocks"
                                         MaxConcurrentBookings="resource.max_concurrent_bookings"
                                         SelectedDate="bookingForm.Date"
                                         SelectedStartTime="bookingForm.StartTime"
@@ -66,6 +67,7 @@
     private ResourcesFullDTO? resource;
     private string resourceLocation = "Campus Lab";
     private List<ReservationFullDTO> resourceReservations = [];
+    private List<ResourceBlockDTO> resourceBlocks = [];
 
     private DateTime CurrentWeekStart => GetStartOfWeek(DateTime.Today);
     private DateTime CurrentWeekEnd => CurrentWeekStart.AddDays(6);
@@ -95,7 +97,8 @@
         {
             var resourceTask = ResourceApi.GetResourceByIdAsync(ResourceId);
             var reservationsTask = ReservationApi.getReservationByResourceIdAsync(ResourceId);
-            await Task.WhenAll(resourceTask, reservationsTask);
+            var blocksTask = ResourceApi.GetResourceBlocksAsync(ResourceId);
+            await Task.WhenAll(resourceTask, reservationsTask, blocksTask);
 
             resource = await resourceTask;
             if (resource is null)
@@ -105,6 +108,7 @@
             }
 
             resourceReservations = (await reservationsTask).ToList();
+            resourceBlocks = (await blocksTask).ToList();
 
             var lookup = new Dictionary<int, ResourcesFullDTO> { [resource.Id] = resource };
             if (resource.ParentId.HasValue)

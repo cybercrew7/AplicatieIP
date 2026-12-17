@@ -573,40 +573,40 @@
     }
 
 .tp-light {
-    background-color: var(--bg-ffffff);
+    background-color: #FFFFFF;
 }
 
     .tp-light .tp-bar {
-        background-color: var(--bg-27272a);
+        background-color: #27272A;
     }
 
     .tp-light .tp-line {
-        background-color: var(--bg-e5e7eb);
+        background-color: #E5E7EB;
     }
 
 .tp-dark {
-    background-color: var(--bg-18181b);
-    border-color: var(--bd-27272a);
+    background-color: #18181B;
+    border-color: #27272A;
 }
 
     .tp-dark .tp-bar {
-        background-color: var(--bg-f4f4f5);
+        background-color: #F4F4F5;
     }
 
     .tp-dark .tp-line {
-        background-color: var(--bg-3f3f46);
+        background-color: #3F3F46;
     }
 
 .tp-system {
-    background: linear-gradient(135deg, var(--bg-ffffff) 0 50%, var(--bg-18181b) 50% 100%);
+    background: linear-gradient(135deg, #FFFFFF 0 50%, #18181B 50% 100%);
 }
 
     .tp-system .tp-bar {
-        background-color: var(--bg-71717a);
+        background-color: #71717A;
     }
 
     .tp-system .tp-line {
-        background-color: var(--bg-a1a1aa);
+        background-color: #A1A1AA;
     }
 
 .theme-name {

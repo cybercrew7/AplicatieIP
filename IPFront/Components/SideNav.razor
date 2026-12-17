@@ -48,22 +48,15 @@
                 <img src="images/icon-settings.svg" alt="" class="nav-icon" />
                 <span>Settings</span>
             </NavLink>
-
-            <AuthorizeView Roles="ADMIN">
-                <NavLink href="/admin" class="nav-item">
-                    <img src="images/icon-settings.svg" alt="" class="nav-icon" />
-                    <span>Admin Panel</span>
-                </NavLink>
-            </AuthorizeView>
         </nav>
 
         <AuthorizeView Roles="PROFESSOR,ADMIN">
             <div class="nav-group-spaced">
-                <span class="section-label">PROFESSOR</span>
+                <span class="section-label">MANAGEMENT</span>
                 <nav class="nav-menu">
-                    <NavLink href="/professor/approvals" class="nav-item" @onclick="CloseAsync">
+                    <NavLink href="/management" class="nav-item" @onclick="CloseAsync">
                         <img src="images/icon-check.svg" alt="" class="nav-icon" />
-                        <span>Approval Requests</span>
+                        <span>Management Panel</span>
                         @if (pendingApprovalCount > 0)
                         {
                             <span class="nav-badge">@pendingApprovalCount</span>

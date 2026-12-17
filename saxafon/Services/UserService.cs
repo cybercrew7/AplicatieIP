@@ -1,4 +1,4 @@
-using saxafon.Data;
+﻿using saxafon.Data;
 using Shared.DTO;
 using saxafon.Models;
 using Microsoft.AspNetCore.Identity;
@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 using System.Security.Cryptography;
 using System.Text;
+using Shared;
 
 namespace saxafon.Services
 {
@@ -14,6 +15,7 @@ namespace saxafon.Services
     public interface IUserService
     {
         Task<IEnumerable<UserMinDTO>> GetAllUsers();
+        Task<IEnumerable<AdminUserDTO>> GetUsersForAdminAsync();
         Task<UserMinDTO> GetUserById(int id);
         Task<UserResponseAuthDTO> CreateUser(UserRegisterDTO userRegisterDTO);
         Task<UserResponseAuthDTO?> LoginUser(UserLoginDTO userLoginDTO);
@@ -30,8 +32,11 @@ namespace saxafon.Services
         /// <summary>Verifies the current password, then stores a hash of the new one.</summary>
         Task<UserOperationResult<bool>> ChangePassword(int userId, ChangePasswordDTO dto);
 
-        /// <summary>Admin: changes another user's role. An admin cannot change their own role.</summary>
+        /// <summary>Admin: toggles a non-admin user's role between USER and PROFESSOR.</summary>
         Task<UserOperationResult<UserMinDTO>> SetRole(int adminUserId, int userId, Shared.Role role);
+
+        /// <summary>Admin: sets or clears a temporary booking suspension (snooze) on a non-admin user.</summary>
+        Task<UserOperationResult<AdminUserDTO>> SetBookingSnooze(int adminUserId, int userId, UserSnoozeUpdateDTO dto);
     }
     public class UserService : IUserService
     {
@@ -53,7 +58,9 @@ namespace saxafon.Services
             usr.theme,
             usr.created_at,
             usr.updated_at,
-            usr.last_time_active_at
+            usr.last_time_active_at,
+            usr.booking_banned_until,
+            usr.booking_ban_reason
         );
         private static readonly Func<User, UserProfileDTO> ToProfile = ToProfileExpression.Compile();
 
@@ -75,6 +82,27 @@ namespace saxafon.Services
                 usr.role,
                 usr.profile_image_url
             )).ToListAsync();
+        }
+
+        public async Task<IEnumerable<AdminUserDTO>> GetUsersForAdminAsync()
+        {
+            return await context.Users
+                .AsNoTracking()
+                .Where(u => u.deleted_at == null)
+                .OrderBy(u => u.last_name)
+                .ThenBy(u => u.first_name)
+                .Select(usr => new AdminUserDTO(
+                    usr.Id,
+                    usr.first_name,
+                    usr.last_name,
+                    usr.email,
+                    usr.user_name,
+                    usr.role,
+                    usr.profile_image_url,
+                    usr.booking_banned_until,
+                    usr.booking_ban_reason,
+                    usr.last_time_active_at))
+                .ToListAsync();
         }
 
         public async Task<UserMinDTO> GetUserById(int id)
@@ -371,6 +399,110 @@ namespace saxafon.Services
             return (buffer[0] == 0x00 && written == 49) || (buffer[0] == 0x01 && written >= 61);
         }
 
+        public async Task<UserOperationResult<UserMinDTO>> SetRole(int adminUserId, int userId, Role role)
+        {
+            if (adminUserId == userId)
+            {
+                return UserOperationResult<UserMinDTO>.ValidationFailed(nameof(UserRoleUpdateDTO.role), "You cannot change your own role.");
+            }
+
+            if (role == Role.ADMIN)
+            {
+                return UserOperationResult<UserMinDTO>.ValidationFailed(nameof(UserRoleUpdateDTO.role), "Administrator accounts cannot be granted here. Only Student and Professor roles can be toggled.");
+            }
+
+            var user = await context.Users.FirstOrDefaultAsync(u => u.Id == userId && u.deleted_at == null);
+            if (user is null)
+            {
+                return UserOperationResult<UserMinDTO>.NotFound($"User with id {userId} was not found.");
+            }
+
+            if (user.role == Role.ADMIN)
+            {
+                return UserOperationResult<UserMinDTO>.ValidationFailed(nameof(UserRoleUpdateDTO.role), "Administrator accounts cannot be modified here.");
+            }
+
+            if (user.role == Role.PROFESSOR && role != Role.PROFESSOR)
+            {
+                var assignedResources = await context.Resources
+                    .Where(r => r.assigned_professor_id == userId)
+                    .ToListAsync();
+                foreach (var res in assignedResources)
+                {
+                    res.assigned_professor_id = null;
+                    res.updated_at = DateTime.UtcNow;
+                }
+            }
+
+            user.role = role;
+            user.updated_at = DateTime.UtcNow;
+            await context.SaveChangesAsync();
+
+            return UserOperationResult<UserMinDTO>.Success(new UserMinDTO(
+                user.Id,
+                user.first_name,
+                user.last_name,
+                user.email,
+                user.role,
+                user.profile_image_url));
+        }
+
+        public async Task<UserOperationResult<AdminUserDTO>> SetBookingSnooze(int adminUserId, int userId, UserSnoozeUpdateDTO dto)
+        {
+            if (adminUserId == userId)
+            {
+                return UserOperationResult<AdminUserDTO>.ValidationFailed(nameof(UserSnoozeUpdateDTO.banned_until), "You cannot snooze your own account.");
+            }
+
+            var user = await context.Users.FirstOrDefaultAsync(u => u.Id == userId && u.deleted_at == null);
+            if (user is null)
+            {
+                return UserOperationResult<AdminUserDTO>.NotFound($"User with id {userId} was not found.");
+            }
+
+            if (user.role == Role.ADMIN)
+            {
+                return UserOperationResult<AdminUserDTO>.ValidationFailed(nameof(UserSnoozeUpdateDTO.banned_until), "Administrator accounts cannot be snoozed.");
+            }
+
+            if (dto.banned_until.HasValue)
+            {
+                var untilUtc = dto.banned_until.Value.Kind switch
+                {
+                    DateTimeKind.Utc => dto.banned_until.Value,
+                    DateTimeKind.Local => dto.banned_until.Value.ToUniversalTime(),
+                    _ => DateTime.SpecifyKind(dto.banned_until.Value, DateTimeKind.Local).ToUniversalTime()
+                };
+
+                if (untilUtc <= DateTime.UtcNow)
+                {
+                    return UserOperationResult<AdminUserDTO>.ValidationFailed(nameof(UserSnoozeUpdateDTO.banned_until), "Snooze end time must be in the future.");
+                }
+
+                user.booking_banned_until = untilUtc;
+                user.booking_ban_reason = string.IsNullOrWhiteSpace(dto.reason) ? null : dto.reason.Trim();
+            }
+            else
+            {
+                user.booking_banned_until = null;
+                user.booking_ban_reason = null;
+            }
+
+            user.updated_at = DateTime.UtcNow;
+            await context.SaveChangesAsync();
+
+            return UserOperationResult<AdminUserDTO>.Success(new AdminUserDTO(
+                user.Id,
+                user.first_name,
+                user.last_name,
+                user.email,
+                user.user_name,
+                user.role,
+                user.profile_image_url,
+                user.booking_banned_until,
+                user.booking_ban_reason,
+                user.last_time_active_at));
+        }
     }
 
 

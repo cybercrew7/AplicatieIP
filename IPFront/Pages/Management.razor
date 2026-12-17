@@ -1,0 +1,1728 @@
+@page "/management"
+@page "/professor/approvals"
+@page "/admin"
+@attribute [Authorize(Roles = "PROFESSOR,ADMIN")]
+@inject AdminApiClient AdminApi
+@inject CurrentUserService CurrentUserService
+@inject ApprovalNotificationService ApprovalNotifier
+
+<PageTitle>Management - UniLab</PageTitle>
+
+<FeedbackToast Toast="toast" OnDismiss="() => toast = null" />
+
+<div class="content-area">
+    <div class="breadcrumbs">@(isAdmin ? "Administration" : "Professor") &nbsp;/&nbsp; Management Panel</div>
+
+    <div class="page-header-row">
+        <div>
+            <h1 class="page-title">@(isAdmin ? "Management Panel" : "Resource Management")</h1>
+            <p class="page-subtitle">
+                @(isAdmin
+                    ? "Global control over approvals, weekly schedule, rooms & equipment, and user booking restrictions."
+                    : "Review bookings, view weekly schedules & history, and manage availability for your assigned resources.")
+            </p>
+        </div>
+        <div class="page-header-actions">
+            <button type="button" class="btn-refresh" @onclick="LoadAllAsync" disabled="@isLoading">
+                @(isLoading ? "Refreshing..." : "Refresh")
+            </button>
+            <span class="current-timestamp">@DateTime.Now.ToString("ddd, dd MMM yyyy · HH:mm")</span>
+        </div>
+    </div>
+
+    <section class="stats-grid">
+        <div class="stat-card stat-card-accent">
+            <div class="stat-card-top">
+                <span class="stat-label">Pending approvals</span>
+                <img src="images/icon-clock.svg" alt="" class="stat-icon" />
+            </div>
+            <div class="stat-value">@PendingItems.Count</div>
+            <div class="stat-sub">Awaiting decision on @(isAdmin ? "all resources" : "your resources")</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-card-top">
+                <span class="stat-label">Booked this week</span>
+                <img src="images/icon-calendar.svg" alt="" class="stat-icon" />
+            </div>
+            <div class="stat-value">@ThisWeekItems.Count</div>
+            <div class="stat-sub">@ThisWeekBlocks.Count blocked interval@(ThisWeekBlocks.Count == 1 ? "" : "s") this week</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-card-top">
+                <span class="stat-label">@(isAdmin ? "Total resources" : "Assigned resources")</span>
+                <img src="images/icon-catalog.svg" alt="" class="stat-icon" />
+            </div>
+            <div class="stat-value">@ManagedResources.Count</div>
+            <div class="stat-sub">@ManagedResources.Count(r => r.status == Status.ACTIVE) active · @HistoryItems.Count reviewed/past</div>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert-error" role="alert">@errorMessage</div>
+    }
+
+    <section class="table-card">
+        <div class="tabs-bar" role="tablist">
+            <button type="button" role="tab" aria-selected="@(activeTab == Tab.Pending)"
+                    class="tab-btn @(activeTab == Tab.Pending ? "active" : "")"
+                    @onclick="() => activeTab = Tab.Pending">
+                <span>Pending Approvals</span>
+                <span class="tab-badge @(activeTab == Tab.Pending ? "badge-accent" : "badge-light")">@PendingItems.Count</span>
+            </button>
+
+            <button type="button" role="tab" aria-selected="@(activeTab == Tab.ThisWeek)"
+                    class="tab-btn @(activeTab == Tab.ThisWeek ? "active" : "")"
+                    @onclick="() => activeTab = Tab.ThisWeek">
+                <span>Booked This Week</span>
+                <span class="tab-badge @(activeTab == Tab.ThisWeek ? "badge-dark" : "badge-light")">@ThisWeekItems.Count</span>
+            </button>
+
+            <button type="button" role="tab" aria-selected="@(activeTab == Tab.History)"
+                    class="tab-btn @(activeTab == Tab.History ? "active" : "")"
+                    @onclick="() => activeTab = Tab.History">
+                <span>Request History</span>
+                <span class="tab-badge @(activeTab == Tab.History ? "badge-dark" : "badge-light")">@HistoryItems.Count</span>
+            </button>
+
+            <button type="button" role="tab" aria-selected="@(activeTab == Tab.Resources)"
+                    class="tab-btn @(activeTab == Tab.Resources ? "active" : "")"
+                    @onclick="() => activeTab = Tab.Resources">
+                <span>Resources &amp; Availability</span>
+                <span class="tab-badge @(activeTab == Tab.Resources ? "badge-dark" : "badge-light")">@ManagedResources.Count</span>
+            </button>
+
+            @if (isAdmin)
+            {
+                <button type="button" role="tab" aria-selected="@(activeTab == Tab.Users)"
+                        class="tab-btn @(activeTab == Tab.Users ? "active" : "")"
+                        @onclick="() => activeTab = Tab.Users">
+                    <span>Users &amp; Snooze</span>
+                    <span class="tab-badge @(activeTab == Tab.Users ? "badge-dark" : "badge-light")">@users.Count</span>
+                </button>
+            }
+        </div>
+
+        @if (isLoading)
+        {
+            <div class="state-message">Loading management workspace...</div>
+        }
+        else if (activeTab == Tab.Pending)
+        {
+            <div class="table-toolbar">
+                <div>
+                    <h2 class="table-title">Pending approval requests</h2>
+                    <p class="table-subtitle">Requests not approved within the week they were made are canceled automatically.</p>
+                </div>
+
+                <div class="toolbar-controls">
+                    <div class="search-box">
+                        <img src="images/icon-search.svg" alt="" class="search-icon" />
+                        <input type="text" placeholder="Search user, resource, BK-id..." @bind="pendingUserSearch" @bind:event="oninput" />
+                    </div>
+
+                    <select class="filter-select" @bind="pendingResourceFilter" aria-label="Filter by resource">
+                        <option value="">All resources</option>
+                        @foreach (var res in ManagedResources)
+                        {
+                            <option value="@res.Id">@res.resource_name</option>
+                        }
+                    </select>
+
+                    <input type="date" class="filter-date" value="@FormatDateInput(pendingDateFilter)"
+                           @onchange="e => pendingDateFilter = ParseDateInput(e)" aria-label="Filter by date" />
+
+                    @if (!string.IsNullOrWhiteSpace(pendingUserSearch) || !string.IsNullOrWhiteSpace(pendingResourceFilter) || pendingDateFilter.HasValue)
+                    {
+                        <button type="button" class="btn-clear" @onclick="ClearPendingFilters">Clear</button>
+                    }
+                </div>
+            </div>
+
+            @if (FilteredPending.Count == 0)
+            {
+                <div class="state-message">
+                    @(PendingItems.Count == 0
+                        ? "All caught up! There are no pending requests waiting for approval."
+                        : "No pending requests match your current filters.")
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="mgmt-table">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Resource</th>
+                                <th>Date &amp; Time</th>
+                                <th>Purpose</th>
+                                <th class="actions-col">Decision</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in FilteredPending)
+                            {
+                                var busy = busyId == item.id;
+                                <tr>
+                                    <td data-label="User">
+                                        <div class="cell-value">
+                                            <div class="primary-text">@item.studentName</div>
+                                            <div class="secondary-text">@item.studentEmail</div>
+                                        </div>
+                                    </td>
+                                    <td data-label="Resource">
+                                        <div class="cell-value">
+                                            <div class="primary-text">@item.resourceName</div>
+                                            <div class="secondary-text">@item.resourceLocation · @item.resourceCategory</div>
+                                            <div class="meta-code">BK-@item.id</div>
+                                        </div>
+                                    </td>
+                                    <td data-label="Date &amp; Time">
+                                        <div class="cell-value">
+                                            <div class="primary-text">@item.start_time.ToString("ddd, dd MMM yyyy")</div>
+                                            <div class="secondary-text">@FormatTimeRange(item.start_time, item.end_time)</div>
+                                            @if (item.expected_attendees.HasValue)
+                                            {
+                                                <div class="accent-meta">@item.expected_attendees attendee@(item.expected_attendees == 1 ? "" : "s")</div>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td data-label="Purpose" class="purpose-cell">
+                                        <div class="cell-value">
+                                            <span class="purpose-text">@(string.IsNullOrWhiteSpace(item.purpose) ? "—" : item.purpose)</span>
+                                        </div>
+                                    </td>
+                                    <td data-label="Decision" class="actions-col">
+                                        <div class="action-buttons">
+                                            <button type="button" class="btn-approve" disabled="@busy" @onclick="() => ApproveAsync(item)">
+                                                @(busy ? "Saving..." : "Approve")
+                                            </button>
+                                            <button type="button" class="btn-reject" disabled="@busy" @onclick="() => OpenReviewModal(item, isCancel: false)">
+                                                Reject
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <div class="table-footer">
+                <span>Showing @FilteredPending.Count of @PendingItems.Count pending requests</span>
+                <span>All times local</span>
+            </div>
+        }
+        else if (activeTab == Tab.ThisWeek)
+        {
+            <div class="table-toolbar">
+                <div>
+                    <h2 class="table-title">Booked this week (@CurrentWeekStart.ToString("dd MMM") – @CurrentWeekEnd.ToString("dd MMM yyyy"))</h2>
+                    <p class="table-subtitle">Search active bookings and blocked intervals for the current week by user, date, or resource.</p>
+                </div>
+
+                <div class="toolbar-controls">
+                    <div class="search-box">
+                        <img src="images/icon-search.svg" alt="" class="search-icon" />
+                        <input type="text" placeholder="Search user, resource, BK-id..." @bind="weekUserSearch" @bind:event="oninput" />
+                    </div>
+
+                    <select class="filter-select" @bind="weekResourceFilter" aria-label="Filter by resource">
+                        <option value="">All resources</option>
+                        @foreach (var res in ManagedResources)
+                        {
+                            <option value="@res.Id">@res.resource_name</option>
+                        }
+                    </select>
+
+                    <input type="date" class="filter-date"
+                           min="@CurrentWeekStart.ToString("yyyy-MM-dd")"
+                           max="@CurrentWeekEnd.ToString("yyyy-MM-dd")"
+                           value="@FormatDateInput(weekDateFilter)"
+                           @onchange="e => weekDateFilter = ParseDateInput(e)" aria-label="Filter by date" />
+
+                    @if (!string.IsNullOrWhiteSpace(weekUserSearch) || !string.IsNullOrWhiteSpace(weekResourceFilter) || weekDateFilter.HasValue)
+                    {
+                        <button type="button" class="btn-clear" @onclick="ClearWeekFilters">Clear</button>
+                    }
+                </div>
+            </div>
+
+            @if (FilteredThisWeek.Count == 0 && FilteredThisWeekBlocks.Count == 0)
+            {
+                <div class="state-message">No bookings or blocked intervals found for the current week matching your filters.</div>
+            }
+            else
+            {
+                @if (FilteredThisWeek.Count > 0)
+                {
+                    <div class="table-responsive">
+                        <table class="mgmt-table">
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Resource</th>
+                                    <th>Date &amp; Time</th>
+                                    <th>Status</th>
+                                    <th class="actions-col">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in FilteredThisWeek)
+                                {
+                                    var busy = busyId == item.id;
+                                    <tr>
+                                        <td data-label="User">
+                                            <div class="cell-value">
+                                                <div class="primary-text">@item.studentName</div>
+                                                <div class="secondary-text">@item.studentEmail</div>
+                                            </div>
+                                        </td>
+                                        <td data-label="Resource">
+                                            <div class="cell-value">
+                                                <div class="primary-text">@item.resourceName</div>
+                                                <div class="secondary-text">@item.resourceLocation · BK-@item.id</div>
+                                            </div>
+                                        </td>
+                                        <td data-label="Date &amp; Time">
+                                            <div class="cell-value">
+                                                <div class="primary-text">@item.start_time.ToString("ddd, dd MMM yyyy")</div>
+                                                <div class="secondary-text">@FormatTimeRange(item.start_time, item.end_time)</div>
+                                            </div>
+                                        </td>
+                                        <td data-label="Status">
+                                            <div class="cell-value">
+                                                <StatusBadge Label="@GetStatusLabel(item.status_rezervare)"
+                                                             Variant="@GetStatusVariant(item.status_rezervare)"
+                                                             IconSrc="@GetStatusIcon(item.status_rezervare)" />
+                                            </div>
+                                        </td>
+                                        <td data-label="Actions" class="actions-col">
+                                            <div class="action-buttons">
+                                                @if (item.status_rezervare == ReservationStatus.PENDING)
+                                                {
+                                                    <button type="button" class="btn-approve" disabled="@busy" @onclick="() => ApproveAsync(item)">Approve</button>
+                                                    <button type="button" class="btn-reject" disabled="@busy" @onclick="() => OpenReviewModal(item, isCancel: false)">Reject</button>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button" class="btn-secondary-sm" disabled="@busy" @onclick="() => OpenReviewModal(item, isCancel: true)">Cancel</button>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+                @if (FilteredThisWeekBlocks.Count > 0)
+                {
+                    <div class="subpanel-header">
+                        <h3>Blocked intervals this week</h3>
+                    </div>
+                    <div class="blocks-list">
+                        @foreach (var blk in FilteredThisWeekBlocks)
+                        {
+                            <div class="block-item">
+                                <div>
+                                    <strong>@blk.resourceName</strong>
+                                    <span class="block-time">@blk.start_time.ToString("ddd, dd MMM · HH:mm") – @blk.end_time.ToString("dd MMM · HH:mm")</span>
+                                    @if (!string.IsNullOrWhiteSpace(blk.reason))
+                                    {
+                                        <span class="block-reason">· @blk.reason</span>
+                                    }
+                                    <span class="block-author">(by @blk.createdByName)</span>
+                                </div>
+                                <button type="button" class="btn-danger-outline" disabled="@(busyBlockId == blk.id)" @onclick="() => DeleteBlockAsync(blk)">
+                                    Remove block
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+            <div class="table-footer">
+                <span>Showing @FilteredThisWeek.Count of @ThisWeekItems.Count bookings and @FilteredThisWeekBlocks.Count blocked intervals</span>
+                <span>Current week (Mon–Sun)</span>
+            </div>
+        }
+        else if (activeTab == Tab.History)
+        {
+            <div class="table-toolbar">
+                <div>
+                    <h2 class="table-title">Request history</h2>
+                    <p class="table-subtitle">Full audit of approved, rejected, and canceled requests (including auto-canceled stale requests).</p>
+                </div>
+
+                <div class="toolbar-controls">
+                    <div class="search-box">
+                        <img src="images/icon-search.svg" alt="" class="search-icon" />
+                        <input type="text" placeholder="Search user, resource, BK-id..." @bind="historyUserSearch" @bind:event="oninput" />
+                    </div>
+
+                    <select class="filter-select" @bind="historyResourceFilter" aria-label="Filter by resource">
+                        <option value="">All resources</option>
+                        @foreach (var res in ManagedResources)
+                        {
+                            <option value="@res.Id">@res.resource_name</option>
+                        }
+                    </select>
+
+                    <select class="filter-select" @bind="historyStatusFilter" aria-label="Filter by status">
+                        <option value="">All statuses</option>
+                        <option value="@ReservationStatus.CONFIRMED">Approved</option>
+                        <option value="@ReservationStatus.REJECTED">Rejected</option>
+                        <option value="@ReservationStatus.CANCELED">Canceled</option>
+                    </select>
+
+                    <input type="date" class="filter-date" value="@FormatDateInput(historyDateFilter)"
+                           @onchange="e => historyDateFilter = ParseDateInput(e)" aria-label="Filter by date" />
+
+                    @if (!string.IsNullOrWhiteSpace(historyUserSearch) || !string.IsNullOrWhiteSpace(historyResourceFilter) || !string.IsNullOrWhiteSpace(historyStatusFilter) || historyDateFilter.HasValue)
+                    {
+                        <button type="button" class="btn-clear" @onclick="ClearHistoryFilters">Clear</button>
+                    }
+                </div>
+            </div>
+
+            @if (FilteredHistory.Count == 0)
+            {
+                <div class="state-message">No historical requests match your current filters.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="mgmt-table">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Resource</th>
+                                <th>Slot Date</th>
+                                <th>Status &amp; Audit</th>
+                                <th>Reason / Purpose</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in FilteredHistory)
+                            {
+                                <tr>
+                                    <td data-label="User">
+                                        <div class="cell-value">
+                                            <div class="primary-text">@item.studentName</div>
+                                            <div class="secondary-text">@item.studentEmail</div>
+                                        </div>
+                                    </td>
+                                    <td data-label="Resource">
+                                        <div class="cell-value">
+                                            <div class="primary-text">@item.resourceName</div>
+                                            <div class="secondary-text">@item.resourceLocation · BK-@item.id</div>
+                                        </div>
+                                    </td>
+                                    <td data-label="Slot Date">
+                                        <div class="cell-value">
+                                            <div class="primary-text">@item.start_time.ToString("ddd, dd MMM yyyy")</div>
+                                            <div class="secondary-text">@FormatTimeRange(item.start_time, item.end_time)</div>
+                                        </div>
+                                    </td>
+                                    <td data-label="Status">
+                                        <div class="cell-value">
+                                            <StatusBadge Label="@GetStatusLabel(item.status_rezervare)"
+                                                         Variant="@GetStatusVariant(item.status_rezervare)"
+                                                         IconSrc="@GetStatusIcon(item.status_rezervare)" />
+                                            <div class="secondary-text audit-sub">@GetHistoryAuditText(item)</div>
+                                        </div>
+                                    </td>
+                                    <td data-label="Details" class="purpose-cell">
+                                        <div class="cell-value">
+                                            @if (!string.IsNullOrWhiteSpace(item.rejection_or_cancel_reason))
+                                            {
+                                                <div class="primary-text reason-note">@item.rejection_or_cancel_reason</div>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(item.purpose))
+                                            {
+                                                <div class="secondary-text">Purpose: @item.purpose</div>
+                                            }
+                                            @if (string.IsNullOrWhiteSpace(item.rejection_or_cancel_reason) && string.IsNullOrWhiteSpace(item.purpose))
+                                            {
+                                                <span class="secondary-text">—</span>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <div class="table-footer">
+                <span>Showing @FilteredHistory.Count of @HistoryItems.Count historical requests</span>
+                <span>All times local</span>
+            </div>
+        }
+        else if (activeTab == Tab.Resources)
+        {
+            <div class="table-toolbar">
+                <div>
+                    <h2 class="table-title">@(isAdmin ? "All campus rooms & equipment" : "Your assigned resources")</h2>
+                    <p class="table-subtitle">
+                        @(isAdmin
+                            ? "Create, edit, delete, assign professors, toggle availability, and block intervals."
+                            : "Turn your assigned resources on or off, or block specific date/time intervals.")
+                    </p>
+                </div>
+
+                <div class="toolbar-controls">
+                    <div class="search-box">
+                        <img src="images/icon-search.svg" alt="" class="search-icon" />
+                        <input type="text" placeholder="Search resources..." @bind="resourceSearch" @bind:event="oninput" />
+                    </div>
+
+                    @if (isAdmin)
+                    {
+                        <button type="button" class="btn-primary-brand" @onclick="OpenCreateResourceModal">
+                            + Add Resource
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @if (FilteredResources.Count == 0)
+            {
+                <div class="state-message">
+                    @(ManagedResources.Count == 0
+                        ? (isAdmin ? "No resources exist yet. Click '+ Add Resource' to create one." : "No rooms or equipment have been assigned to you yet.")
+                        : "No resources match your search.")
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="mgmt-table">
+                        <thead>
+                            <tr>
+                                <th>Resource</th>
+                                <th>Type / Location</th>
+                                <th>Professor</th>
+                                <th>Approval</th>
+                                <th>Status</th>
+                                <th class="actions-col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var res in FilteredResources)
+                            {
+                                var busy = busyResourceId == res.Id;
+                                var blockCount = blocks.Count(b => b.resourceId == res.Id);
+                                <tr>
+                                    <td data-label="Resource">
+                                        <div class="cell-value">
+                                            <div class="primary-text">@res.resource_name</div>
+                                            <div class="meta-code">@ResourceDisplayHelper.GetCode(res)</div>
+                                        </div>
+                                    </td>
+                                    <td data-label="Type / Location">
+                                        <div class="cell-value">
+                                            <div class="primary-text">@ResourceDisplayHelper.GetCategory(res)</div>
+                                            <div class="secondary-text">@ResourceDisplayHelper.GetLocation(res, resourcesById)</div>
+                                        </div>
+                                    </td>
+                                    <td data-label="Professor">
+                                        <div class="cell-value">
+                                            @if (!string.IsNullOrWhiteSpace(res.effective_professor_name))
+                                            {
+                                                <div class="primary-text">@res.effective_professor_name</div>
+                                                @if (!res.assigned_professor_id.HasValue && res.ParentId.HasValue)
+                                                {
+                                                    <div class="secondary-text">Inherited from room</div>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                <span class="secondary-text">Unassigned</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td data-label="Approval">
+                                        <div class="cell-value">@(res.is_approval_needed ? "Required" : "Automatic")</div>
+                                    </td>
+                                    <td data-label="Status">
+                                        <div class="cell-value">
+                                            <span class="pill @(res.status == Status.ACTIVE ? "pill-ok" : "pill-off")">@res.status</span>
+                                            @if (blockCount > 0)
+                                            {
+                                                <div class="secondary-text">@blockCount block@(blockCount == 1 ? "" : "s")</div>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td data-label="Actions" class="actions-col">
+                                        <div class="action-buttons">
+                                            <button type="button" class="btn-secondary-sm" disabled="@busy" @onclick="() => ToggleResourceStatusAsync(res)">
+                                                @(res.status == Status.ACTIVE ? "Turn Off" : "Turn On")
+                                            </button>
+                                            <button type="button" class="btn-secondary-sm" @onclick="() => OpenBlockModal(res)">
+                                                Block Intervals
+                                            </button>
+                                            @if (isAdmin)
+                                            {
+                                                <button type="button" class="btn-secondary-sm" @onclick="() => OpenEditResourceModal(res)">
+                                                    Edit
+                                                </button>
+                                                <button type="button" class="btn-danger-outline" disabled="@busy" @onclick="() => DeleteResourceAsync(res)">
+                                                    Delete
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <div class="table-footer">
+                <span>Showing @FilteredResources.Count of @ManagedResources.Count resources</span>
+                <span>@(isAdmin ? "Global Admin access" : "Scoped to your assigned resources")</span>
+            </div>
+        }
+        else if (activeTab == Tab.Users && isAdmin)
+        {
+            <div class="table-toolbar">
+                <div>
+                    <h2 class="table-title">Users &amp; Booking Snooze</h2>
+                    <p class="table-subtitle">Temporarily suspend booking access (snooze) or toggle Student / Professor roles. User profile details remain read-only.</p>
+                </div>
+
+                <div class="toolbar-controls">
+                    <div class="search-box">
+                        <img src="images/icon-search.svg" alt="" class="search-icon" />
+                        <input type="text" placeholder="Search name, email, username..." @bind="userSearch" @bind:event="oninput" />
+                    </div>
+
+                    <select class="filter-select" @bind="userFilter" aria-label="Filter users">
+                        <option value="">All users</option>
+                        <option value="STUDENTS">Students</option>
+                        <option value="PROFESSORS">Professors</option>
+                        <option value="SNOOZED">Currently snoozed</option>
+                    </select>
+                </div>
+            </div>
+
+            @if (FilteredUsers.Count == 0)
+            {
+                <div class="state-message">No users match your filter.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="mgmt-table">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Role</th>
+                                <th>Booking Status</th>
+                                <th class="actions-col">Admin Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var u in FilteredUsers)
+                            {
+                                var isSnoozed = IsSnoozed(u);
+                                var busy = busyUserId == u.Id;
+                                <tr>
+                                    <td data-label="User">
+                                        <div class="cell-value">
+                                            <div class="primary-text">@u.first_name @u.last_name <span class="secondary-text">@@@u.user_name</span></div>
+                                            <div class="secondary-text">@u.email</div>
+                                        </div>
+                                    </td>
+                                    <td data-label="Role">
+                                        <div class="cell-value">
+                                            <span class="pill @GetRolePillClass(u.role)">@FormatRole(u.role)</span>
+                                        </div>
+                                    </td>
+                                    <td data-label="Booking Status">
+                                        <div class="cell-value">
+                                            @if (isSnoozed && u.booking_banned_until.HasValue)
+                                            {
+                                                var untilLocal = ToLocal(u.booking_banned_until.Value);
+                                                <span class="pill pill-off">Snoozed until @untilLocal.ToString("dd MMM · HH:mm")</span>
+                                                @if (!string.IsNullOrWhiteSpace(u.booking_ban_reason))
+                                                {
+                                                    <div class="secondary-text">@u.booking_ban_reason</div>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                <span class="pill pill-ok">Can book</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td data-label="Actions" class="actions-col">
+                                        @if (u.role != Role.ADMIN && u.Id != currentUserId)
+                                        {
+                                            <div class="action-buttons">
+                                                @if (isSnoozed)
+                                                {
+                                                    <button type="button" class="btn-secondary-sm" disabled="@busy" @onclick="() => ClearSnoozeAsync(u)">
+                                                        Unsnooze
+                                                    </button>
+                                                }
+                                                <button type="button" class="btn-reject" disabled="@busy" @onclick="() => OpenSnoozeModal(u)">
+                                                    @(isSnoozed ? "Update snooze" : "Snooze booking")
+                                                </button>
+                                                <button type="button" class="btn-secondary-sm" disabled="@busy" @onclick="() => ToggleProfessorRoleAsync(u)">
+                                                    @(u.role == Role.PROFESSOR ? "Set Student" : "Make Professor")
+                                                </button>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="secondary-text">Protected</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <div class="table-footer">
+                <span>Showing @FilteredUsers.Count of @users.Count users</span>
+                <span>Role changes apply on the user's next sign-in</span>
+            </div>
+        }
+    </section>
+</div>
+
+@* ================= Reject / Cancel Request Modal ================= *@
+@if (reviewTarget is not null)
+{
+    <div class="mgmt-modal-backdrop" @onclick="CloseReviewModal">
+        <div class="mgmt-modal-dialog" role="dialog" aria-modal="true" @onclick:stopPropagation="true">
+            <div class="mgmt-modal-header">
+                <div>
+                    <h2 class="mgmt-modal-title">@(reviewIsCancel ? "Cancel reservation" : "Reject reservation") BK-@reviewTarget.id</h2>
+                    <p class="mgmt-modal-subtitle">@reviewTarget.studentName · @reviewTarget.resourceName (@reviewTarget.start_time.ToString("dd MMM, HH:mm")–@reviewTarget.end_time.ToString("HH:mm"))</p>
+                </div>
+                <button type="button" class="mgmt-modal-close" aria-label="Close" @onclick="CloseReviewModal">&times;</button>
+            </div>
+            <div class="mgmt-modal-body">
+                @if (!string.IsNullOrWhiteSpace(modalError))
+                {
+                    <div class="alert-error" role="alert">@modalError</div>
+                }
+                <label class="mgmt-modal-label" for="review-reason">Reason</label>
+                <div class="quick-reasons">
+                    @foreach (var suggestion in QuickRejectReasons)
+                    {
+                        <button type="button" class="reason-chip @(reviewReason == suggestion ? "selected" : "")"
+                                @onclick="() => reviewReason = suggestion">
+                            @suggestion
+                        </button>
+                    }
+                </div>
+                <textarea id="review-reason" class="mgmt-modal-textarea" rows="3" maxlength="300"
+                          placeholder="Explain why this booking is being @(reviewIsCancel ? "canceled" : "rejected")..."
+                          @bind="reviewReason"></textarea>
+                <div class="char-counter">@((reviewReason?.Length ?? 0))/300</div>
+            </div>
+            <div class="mgmt-modal-footer">
+                <button type="button" class="btn-modal-cancel" @onclick="CloseReviewModal" disabled="@(busyId == reviewTarget.id)">Cancel</button>
+                <button type="button" class="btn-modal-danger" @onclick="ConfirmReviewActionAsync" disabled="@(busyId == reviewTarget.id)">
+                    @(busyId == reviewTarget.id ? "Saving..." : (reviewIsCancel ? "Confirm cancellation" : "Confirm rejection"))
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* ================= Block Intervals Modal ================= *@
+@if (blockTargetResource is not null)
+{
+    var resourceBlocks = blocks.Where(b => b.resourceId == blockTargetResource.Id).OrderBy(b => b.start_time).ToList();
+    <div class="mgmt-modal-backdrop" @onclick="CloseBlockModal">
+        <div class="mgmt-modal-dialog mgmt-modal-wide" role="dialog" aria-modal="true" @onclick:stopPropagation="true">
+            <div class="mgmt-modal-header">
+                <div>
+                    <h2 class="mgmt-modal-title">Blocked intervals — @blockTargetResource.resource_name</h2>
+                    <p class="mgmt-modal-subtitle">Students cannot book during blocked intervals.</p>
+                </div>
+                <button type="button" class="mgmt-modal-close" aria-label="Close" @onclick="CloseBlockModal">&times;</button>
+            </div>
+            <div class="mgmt-modal-body">
+                @if (!string.IsNullOrWhiteSpace(modalError))
+                {
+                    <div class="alert-error" role="alert">@modalError</div>
+                }
+                <div class="mgmt-modal-grid-three">
+                    <div class="mgmt-modal-field">
+                        <label>Date</label>
+                        <input type="date" class="mgmt-modal-input" min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                               value="@blockDate.ToString("yyyy-MM-dd")"
+                               @onchange="e => { if (DateTime.TryParse(e.Value?.ToString(), out var d)) blockDate = d.Date; }" />
+                    </div>
+                    <div class="mgmt-modal-field">
+                        <label>Start time</label>
+                        <input type="time" class="mgmt-modal-input" value="@blockStart.ToString(@"hh\:mm")"
+                               @onchange="e => { if (TimeSpan.TryParse(e.Value?.ToString(), out var t)) blockStart = t; }" />
+                    </div>
+                    <div class="mgmt-modal-field">
+                        <label>End time</label>
+                        <input type="time" class="mgmt-modal-input" value="@blockEnd.ToString(@"hh\:mm")"
+                               @onchange="e => { if (TimeSpan.TryParse(e.Value?.ToString(), out var t)) blockEnd = t; }" />
+                    </div>
+                </div>
+                <div class="mgmt-modal-field">
+                    <label>Reason (optional)</label>
+                    <input type="text" class="mgmt-modal-input" maxlength="300" placeholder="e.g. Scheduled lab class, maintenance..." @bind="blockReason" />
+                </div>
+                <div class="mgmt-modal-inline-actions">
+                    <button type="button" class="btn-primary-brand" disabled="@isSavingBlock" @onclick="CreateBlockAsync">
+                        @(isSavingBlock ? "Adding..." : "Add blocked interval")
+                    </button>
+                </div>
+
+                <hr class="mgmt-modal-divider" />
+                <h3 class="mgmt-modal-subheading">Existing blocks (@resourceBlocks.Count)</h3>
+                @if (resourceBlocks.Count == 0)
+                {
+                    <p class="secondary-text">No intervals are currently blocked for this resource.</p>
+                }
+                else
+                {
+                    <div class="mgmt-modal-block-list">
+                        @foreach (var blk in resourceBlocks)
+                        {
+                            <div class="block-item">
+                                <div>
+                                    <div class="primary-text">@blk.start_time.ToString("ddd, dd MMM yyyy · HH:mm") – @blk.end_time.ToString("HH:mm")</div>
+                                    <div class="secondary-text">@(string.IsNullOrWhiteSpace(blk.reason) ? "No reason specified" : blk.reason) · by @blk.createdByName</div>
+                                </div>
+                                <button type="button" class="btn-danger-outline" disabled="@(busyBlockId == blk.id)" @onclick="() => DeleteBlockAsync(blk)">
+                                    Remove
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="mgmt-modal-footer">
+                <button type="button" class="btn-modal-cancel" @onclick="CloseBlockModal">Close</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* ================= Add / Edit Resource Modal (Admin) ================= *@
+@if (showResourceModal)
+{
+    <div class="mgmt-modal-backdrop" @onclick="CloseResourceModal">
+        <div class="mgmt-modal-dialog mgmt-modal-wide" role="dialog" aria-modal="true" @onclick:stopPropagation="true">
+            <div class="mgmt-modal-header">
+                <div>
+                    <h2 class="mgmt-modal-title">@(editingResourceId.HasValue ? "Edit resource" : "Add new resource")</h2>
+                    <p class="mgmt-modal-subtitle">Configure room or equipment details, rules, and assigned professor.</p>
+                </div>
+                <button type="button" class="mgmt-modal-close" aria-label="Close" @onclick="CloseResourceModal">&times;</button>
+            </div>
+
+            <EditForm Model="resourceForm" OnValidSubmit="SaveResourceAsync">
+                <DataAnnotationsValidator />
+                <div class="mgmt-modal-body">
+                    <ValidationSummary class="validation-messages" />
+                    @if (!string.IsNullOrWhiteSpace(modalError))
+                    {
+                        <div class="alert-error" role="alert">@modalError</div>
+                    }
+                    @if (!editingResourceId.HasValue)
+                    {
+                        <div class="mgmt-modal-field">
+                            <label>Resource kind</label>
+                            <div class="kind-toggle">
+                                <button type="button" class="kind-btn @(resourceForm.is_room ? "active" : "")" @onclick="() => resourceForm.is_room = true">Room</button>
+                                <button type="button" class="kind-btn @(!resourceForm.is_room ? "active" : "")" @onclick="() => resourceForm.is_room = false">Equipment</button>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="mgmt-modal-grid-two">
+                        <div class="mgmt-modal-field">
+                            <label>Name *</label>
+                            <InputText class="mgmt-modal-input" @bind-Value="resourceForm.resource_name" maxlength="50" />
+                            <ValidationMessage For="() => resourceForm.resource_name" class="field-error" />
+                        </div>
+                        <div class="mgmt-modal-field">
+                            <label>Assigned professor</label>
+                            <select class="mgmt-modal-input" @bind="selectedProfessorIdText">
+                                <option value="">@(resourceForm.is_room ? "Unassigned" : "Inherit from parent room / Unassigned")</option>
+                                @foreach (var prof in Professors)
+                                {
+                                    <option value="@prof.Id">@prof.first_name @prof.last_name (@@@prof.user_name)</option>
+                                }
+                            </select>
+                            @if (Professors.Count == 0)
+                            {
+                                <span class="secondary-text">No professors yet — promote a user in the Users &amp; Snooze tab first.</span>
+                            }
+                        </div>
+                    </div>
+
+                    @if (resourceForm.is_room)
+                    {
+                        <div class="mgmt-modal-grid-two">
+                            <div class="mgmt-modal-field">
+                                <label>Capacity *</label>
+                                <InputNumber class="mgmt-modal-input" @bind-Value="resourceForm.capacity" min="1" />
+                            </div>
+                            <div class="mgmt-modal-field">
+                                <label>Building</label>
+                                <InputText class="mgmt-modal-input" @bind-Value="resourceForm.buildingId" maxlength="20" placeholder="e.g. EC" />
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="mgmt-modal-grid-two">
+                            <div class="mgmt-modal-field">
+                                <label>Equipment type *</label>
+                                <InputText class="mgmt-modal-input" @bind-Value="resourceForm.type" maxlength="50" placeholder="e.g. Oscilloscope, 3D Printer" />
+                            </div>
+                            <div class="mgmt-modal-field">
+                                <label>Parent room (optional)</label>
+                                <select class="mgmt-modal-input" @bind="selectedParentRoomIdText">
+                                    <option value="">No parent room</option>
+                                    @foreach (var room in RoomsList)
+                                    {
+                                        <option value="@room.Id">@room.resource_name</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mgmt-modal-grid-three">
+                            <div class="mgmt-modal-field">
+                                <label>Model</label>
+                                <InputText class="mgmt-modal-input" @bind-Value="resourceForm.equipment_model" maxlength="100" />
+                            </div>
+                            <div class="mgmt-modal-field">
+                                <label>Serial number</label>
+                                <InputText class="mgmt-modal-input" @bind-Value="resourceForm.serial_number" maxlength="50" />
+                            </div>
+                            <div class="mgmt-modal-field">
+                                <label>Inventory code</label>
+                                <InputText class="mgmt-modal-input" @bind-Value="resourceForm.inventory_code" maxlength="30" />
+                            </div>
+                        </div>
+                    }
+
+                    <div class="mgmt-modal-field">
+                        <label>Description</label>
+                        <InputTextArea class="mgmt-modal-textarea" rows="2" @bind-Value="resourceForm.description" maxlength="500" />
+                    </div>
+
+                    <div class="mgmt-modal-field">
+                        <label>Image URL (optional)</label>
+                        <InputText class="mgmt-modal-input" @bind-Value="resourceForm.image_url" maxlength="500" placeholder="https://..." />
+                    </div>
+
+                    <div class="mgmt-modal-grid-three">
+                        <div class="mgmt-modal-field">
+                            <label>Min minutes</label>
+                            <InputNumber class="mgmt-modal-input" @bind-Value="resourceForm.min_booking_minutes" min="1" />
+                        </div>
+                        <div class="mgmt-modal-field">
+                            <label>Max minutes</label>
+                            <InputNumber class="mgmt-modal-input" @bind-Value="resourceForm.max_booking_minutes" min="1" />
+                        </div>
+                        <div class="mgmt-modal-field">
+                            <label>Max / user / week</label>
+                            <InputNumber class="mgmt-modal-input" @bind-Value="resourceForm.max_bookings_per_user_per_week" min="1" />
+                        </div>
+                    </div>
+
+                    <div class="mgmt-modal-grid-two">
+                        <div class="mgmt-modal-field">
+                            <label>Max concurrent bookings</label>
+                            <InputNumber class="mgmt-modal-input" @bind-Value="resourceForm.max_concurrent_bookings" min="1" max="100" />
+                        </div>
+                        <div class="mgmt-modal-field">
+                            <label>Status</label>
+                            <InputSelect class="mgmt-modal-input" @bind-Value="resourceForm.status">
+                                <option value="@Status.ACTIVE">Active</option>
+                                <option value="@Status.INACTIVE">Inactive</option>
+                            </InputSelect>
+                        </div>
+                    </div>
+
+                    <label class="checkbox-inline">
+                        <InputCheckbox @bind-Value="resourceForm.is_approval_needed" />
+                        <span>Require professor/admin approval before confirming bookings</span>
+                    </label>
+                </div>
+
+                <div class="mgmt-modal-footer">
+                    <button type="button" class="btn-modal-cancel" @onclick="CloseResourceModal" disabled="@isSavingResource">Cancel</button>
+                    <button type="submit" class="btn-primary-brand" disabled="@isSavingResource">
+                        @(isSavingResource ? "Saving..." : (editingResourceId.HasValue ? "Save changes" : "Create resource"))
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@* ================= User Snooze Modal (Admin) ================= *@
+@if (snoozeTarget is not null)
+{
+    <div class="mgmt-modal-backdrop" @onclick="CloseSnoozeModal">
+        <div class="mgmt-modal-dialog" role="dialog" aria-modal="true" @onclick:stopPropagation="true">
+            <div class="mgmt-modal-header">
+                <div>
+                    <h2 class="mgmt-modal-title">Snooze booking access — @snoozeTarget.first_name @snoozeTarget.last_name</h2>
+                    <p class="mgmt-modal-subtitle">Temporarily prevent @@@snoozeTarget.user_name from creating new reservations.</p>
+                </div>
+                <button type="button" class="mgmt-modal-close" aria-label="Close" @onclick="CloseSnoozeModal">&times;</button>
+            </div>
+            <div class="mgmt-modal-body">
+                @if (!string.IsNullOrWhiteSpace(modalError))
+                {
+                    <div class="alert-error" role="alert">@modalError</div>
+                }
+                <label class="mgmt-modal-label">Quick duration</label>
+                <div class="quick-reasons">
+                    <button type="button" class="reason-chip" @onclick="() => ApplySnoozePreset(1)">24 hours</button>
+                    <button type="button" class="reason-chip" @onclick="() => ApplySnoozePreset(3)">3 days</button>
+                    <button type="button" class="reason-chip" @onclick="() => ApplySnoozePreset(7)">7 days</button>
+                    <button type="button" class="reason-chip" @onclick="() => ApplySnoozePreset(30)">30 days</button>
+                </div>
+                <div class="mgmt-modal-field">
+                    <label>Snooze until (local date &amp; time)</label>
+                    <input type="datetime-local" class="mgmt-modal-input"
+                           value="@snoozeUntilLocal.ToString("yyyy-MM-ddTHH:mm")"
+                           @onchange="e => { if (DateTime.TryParse(e.Value?.ToString(), out var dt)) snoozeUntilLocal = dt; }" />
+                </div>
+                <div class="mgmt-modal-field">
+                    <label>Reason (optional, shown to user if they try to book)</label>
+                    <textarea class="mgmt-modal-textarea" rows="3" maxlength="300" @bind="snoozeReason"
+                              placeholder="e.g. Repeated no-shows or safety policy violation..."></textarea>
+                </div>
+            </div>
+            <div class="mgmt-modal-footer">
+                <button type="button" class="btn-modal-cancel" @onclick="CloseSnoozeModal" disabled="@(busyUserId == snoozeTarget.Id)">Cancel</button>
+                <button type="button" class="btn-modal-danger" @onclick="SaveSnoozeAsync" disabled="@(busyUserId == snoozeTarget.Id)">
+                    @(busyUserId == snoozeTarget.Id ? "Saving..." : "Apply snooze")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private enum Tab { Pending, ThisWeek, History, Resources, Users }
+
+    private static readonly string[] QuickRejectReasons =
+    [
+        "Lab reserved for scheduled course",
+        "Insufficient safety clearance / training",
+        "Equipment currently under maintenance",
+        "Please provide more details about the purpose"
+    ];
+
+    private Tab activeTab = Tab.Pending;
+    private bool isLoading = true;
+    private bool isAdmin;
+    private int currentUserId;
+    private string? errorMessage;
+    private string? modalError;
+    private ToastMessage? toast;
+
+    private List<ReservationApprovalItemDTO> allRequests = [];
+    private List<ResourcesFullDTO> allResources = [];
+    private Dictionary<int, ResourcesFullDTO> resourcesById = new();
+    private List<ResourceBlockDTO> blocks = [];
+    private List<AdminUserDTO> users = [];
+
+    // Filters
+    private string pendingUserSearch = string.Empty;
+    private string pendingResourceFilter = string.Empty;
+    private DateTime? pendingDateFilter;
+
+    private string weekUserSearch = string.Empty;
+    private string weekResourceFilter = string.Empty;
+    private DateTime? weekDateFilter;
+
+    private string historyUserSearch = string.Empty;
+    private string historyResourceFilter = string.Empty;
+    private string historyStatusFilter = string.Empty;
+    private DateTime? historyDateFilter;
+
+    private string resourceSearch = string.Empty;
+    private string userSearch = string.Empty;
+    private string userFilter = string.Empty;
+
+    // Busy flags
+    private int? busyId;
+    private int? busyResourceId;
+    private int? busyBlockId;
+    private int? busyUserId;
+
+    // Review / Cancel modal
+    private ReservationApprovalItemDTO? reviewTarget;
+    private bool reviewIsCancel;
+    private string reviewReason = string.Empty;
+
+    // Block modal
+    private ResourcesFullDTO? blockTargetResource;
+    private DateTime blockDate = DateTime.Today;
+    private TimeSpan blockStart = TimeSpan.FromHours(9);
+    private TimeSpan blockEnd = TimeSpan.FromHours(11);
+    private string blockReason = string.Empty;
+    private bool isSavingBlock;
+
+    // Resource modal
+    private bool showResourceModal;
+    private int? editingResourceId;
+    private ResourceUpsertDTO resourceForm = new();
+    private string selectedProfessorIdText = string.Empty;
+    private string selectedParentRoomIdText = string.Empty;
+    private bool isSavingResource;
+
+    // Snooze modal
+    private AdminUserDTO? snoozeTarget;
+    private DateTime snoozeUntilLocal = DateTime.Now.AddDays(3);
+    private string snoozeReason = string.Empty;
+
+    private DateTime CurrentWeekStart
+    {
+        get
+        {
+            int diff = ((int)DateTime.Today.DayOfWeek + 6) % 7;
+            return DateTime.Today.AddDays(-diff);
+        }
+    }
+
+    private DateTime CurrentWeekEnd => CurrentWeekStart.AddDays(6);
+
+    private List<ResourcesFullDTO> ManagedResources => isAdmin
+        ? allResources
+        : allResources.Where(r => r.effective_professor_id == currentUserId).ToList();
+
+    private List<ResourcesFullDTO> RoomsList => allResources
+        .Where(r => !r.ParentId.HasValue && string.IsNullOrWhiteSpace(r.type) && r.Id != editingResourceId)
+        .OrderBy(r => r.resource_name)
+        .ToList();
+
+    private List<AdminUserDTO> Professors => users
+        .Where(u => u.role == Role.PROFESSOR)
+        .OrderBy(u => u.last_name)
+        .ThenBy(u => u.first_name)
+        .ToList();
+
+    private List<ReservationApprovalItemDTO> PendingItems => allRequests
+        .Where(r => r.status_rezervare == ReservationStatus.PENDING)
+        .OrderBy(r => r.start_time)
+        .ToList();
+
+    private List<ReservationApprovalItemDTO> ThisWeekItems => allRequests
+        .Where(r => (r.status_rezervare == ReservationStatus.CONFIRMED || r.status_rezervare == ReservationStatus.PENDING)
+            && r.start_time < CurrentWeekEnd.AddDays(1)
+            && r.end_time > CurrentWeekStart)
+        .OrderBy(r => r.start_time)
+        .ToList();
+
+    private List<ResourceBlockDTO> ThisWeekBlocks => blocks
+        .Where(b => b.start_time < CurrentWeekEnd.AddDays(1) && b.end_time > CurrentWeekStart)
+        .OrderBy(b => b.start_time)
+        .ToList();
+
+    private List<ReservationApprovalItemDTO> HistoryItems => allRequests
+        .Where(r => r.status_rezervare != ReservationStatus.PENDING)
+        .OrderByDescending(r => r.reviewed_at ?? r.canceled_at ?? r.created_at)
+        .ToList();
+
+    private List<ReservationApprovalItemDTO> FilteredPending => FilterRequests(PendingItems, pendingUserSearch, pendingResourceFilter, pendingDateFilter, null);
+    private List<ReservationApprovalItemDTO> FilteredThisWeek => FilterRequests(ThisWeekItems, weekUserSearch, weekResourceFilter, weekDateFilter, null);
+    private List<ReservationApprovalItemDTO> FilteredHistory => FilterRequests(HistoryItems, historyUserSearch, historyResourceFilter, historyDateFilter, historyStatusFilter);
+
+    private List<ResourceBlockDTO> FilteredThisWeekBlocks
+    {
+        get
+        {
+            IEnumerable<ResourceBlockDTO> query = ThisWeekBlocks;
+            if (int.TryParse(weekResourceFilter, out var resId))
+            {
+                query = query.Where(b => b.resourceId == resId);
+            }
+            if (weekDateFilter.HasValue)
+            {
+                var d = weekDateFilter.Value.Date;
+                query = query.Where(b => b.start_time.Date <= d && b.end_time >= d);
+            }
+            if (!string.IsNullOrWhiteSpace(weekUserSearch))
+            {
+                var term = weekUserSearch.Trim();
+                query = query.Where(b =>
+                    b.resourceName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || b.createdByName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || (b.reason?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
+            }
+            return query.ToList();
+        }
+    }
+
+    private List<ResourcesFullDTO> FilteredResources
+    {
+        get
+        {
+            IEnumerable<ResourcesFullDTO> query = ManagedResources;
+            if (!string.IsNullOrWhiteSpace(resourceSearch))
+            {
+                var term = resourceSearch.Trim();
+                query = query.Where(r =>
+                    r.resource_name.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || ResourceDisplayHelper.GetCategory(r).Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || ResourceDisplayHelper.GetCode(r).Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || (r.effective_professor_name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
+            }
+            return query.OrderBy(r => r.resource_name, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+    }
+
+    private List<AdminUserDTO> FilteredUsers
+    {
+        get
+        {
+            IEnumerable<AdminUserDTO> query = users;
+            query = userFilter switch
+            {
+                "STUDENTS" => query.Where(u => u.role == Role.USER),
+                "PROFESSORS" => query.Where(u => u.role == Role.PROFESSOR),
+                "SNOOZED" => query.Where(IsSnoozed),
+                _ => query
+            };
+            if (!string.IsNullOrWhiteSpace(userSearch))
+            {
+                var term = userSearch.Trim();
+                query = query.Where(u =>
+                    $"{u.first_name} {u.last_name}".Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || u.email.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || u.user_name.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+            return query.OrderBy(u => u.last_name).ThenBy(u => u.first_name).ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = CurrentUserService.CurrentUser ?? await CurrentUserService.GetCurrentUserAsync();
+        currentUserId = user?.Id ?? CurrentUserService.UserId;
+        isAdmin = user?.role == Role.ADMIN;
+        await LoadAllAsync();
+    }
+
+    private async Task LoadAllAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        var queueTask = AdminApi.GetApprovalQueueAsync();
+        var resourcesTask = AdminApi.GetAllResourcesAsync();
+        var blocksTask = AdminApi.GetManagedBlocksAsync();
+        var usersTask = isAdmin ? AdminApi.GetAdminUsersAsync() : Task.FromResult(ApiResult<List<AdminUserDTO>>.Success(System.Net.HttpStatusCode.OK, []));
+
+        await Task.WhenAll(queueTask, resourcesTask, blocksTask, usersTask);
+
+        allRequests = queueTask.Result.Value ?? [];
+        allResources = resourcesTask.Result.Value?.OrderBy(r => r.resource_name).ToList() ?? [];
+        resourcesById = allResources.ToDictionary(r => r.Id);
+        blocks = blocksTask.Result.Value ?? [];
+        if (isAdmin && usersTask.Result.IsSuccess)
+        {
+            users = usersTask.Result.Value ?? [];
+        }
+
+        var failed = new[] { (ApiResult)queueTask.Result, resourcesTask.Result, blocksTask.Result, usersTask.Result }
+            .FirstOrDefault(r => !r.IsSuccess);
+        errorMessage = failed?.ErrorMessage is { } msg ? $"Some data could not be loaded: {msg}" : null;
+
+        isLoading = false;
+    }
+
+    private static List<ReservationApprovalItemDTO> FilterRequests(
+        IEnumerable<ReservationApprovalItemDTO> source,
+        string userOrResourceTerm,
+        string resourceIdText,
+        DateTime? dateFilter,
+        string? statusText)
+    {
+        IEnumerable<ReservationApprovalItemDTO> query = source;
+
+        if (int.TryParse(resourceIdText, out var resId))
+        {
+            query = query.Where(r => r.resourceId == resId);
+        }
+
+        if (Enum.TryParse<ReservationStatus>(statusText, out var parsedStatus))
+        {
+            query = query.Where(r => r.status_rezervare == parsedStatus);
+        }
+
+        if (dateFilter.HasValue)
+        {
+            var d = dateFilter.Value.Date;
+            query = query.Where(r => r.start_time.Date <= d && r.end_time >= d);
+        }
+
+        if (!string.IsNullOrWhiteSpace(userOrResourceTerm))
+        {
+            var term = userOrResourceTerm.Trim();
+            query = query.Where(r =>
+                r.studentName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || r.studentEmail.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || r.resourceName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || $"BK-{r.id}".Contains(term, StringComparison.OrdinalIgnoreCase)
+                || (r.purpose?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        return query.ToList();
+    }
+
+    // ---------------- Approvals & Cancellations ----------------
+
+    private async Task ApproveAsync(ReservationApprovalItemDTO item)
+    {
+        busyId = item.id;
+        var result = await AdminApi.ApproveReservationAsync(item.id);
+        busyId = null;
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            toast = ToastMessage.Error("Could not approve request", result.ErrorMessage);
+            return;
+        }
+
+        ReplaceRequest(result.Value);
+        ApprovalNotifier.NotifyChanged();
+        toast = ToastMessage.Success("Request approved", $"BK-{item.id} for {item.studentName} is now confirmed.");
+    }
+
+    private void OpenReviewModal(ReservationApprovalItemDTO item, bool isCancel)
+    {
+        modalError = null;
+        reviewTarget = item;
+        reviewIsCancel = isCancel;
+        reviewReason = string.Empty;
+    }
+
+    private void CloseReviewModal()
+    {
+        if (reviewTarget is not null && busyId == reviewTarget.id) return;
+        modalError = null;
+        reviewTarget = null;
+        reviewReason = string.Empty;
+    }
+
+    private async Task ConfirmReviewActionAsync()
+    {
+        if (reviewTarget is null) return;
+
+        modalError = null;
+        var target = reviewTarget;
+        busyId = target.id;
+
+        if (reviewIsCancel)
+        {
+            var cancelResult = await AdminApi.CancelReservationAsync(
+                new ReservationCancelDTO(target.id, target.resourceId, target.userId, reviewReason));
+            busyId = null;
+
+            if (!cancelResult.IsSuccess)
+            {
+                modalError = cancelResult.ErrorMessage;
+                toast = ToastMessage.Error("Could not cancel booking", cancelResult.ErrorMessage);
+                return;
+            }
+
+            reviewTarget = null;
+            reviewReason = string.Empty;
+            await LoadAllAsync();
+            ApprovalNotifier.NotifyChanged();
+            toast = ToastMessage.Success("Booking canceled", $"BK-{target.id} has been canceled.");
+            return;
+        }
+
+        var result = await AdminApi.RejectReservationAsync(target.id, reviewReason);
+        busyId = null;
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            modalError = result.ErrorMessage;
+            toast = ToastMessage.Error("Could not reject request", result.ErrorMessage);
+            return;
+        }
+
+        ReplaceRequest(result.Value);
+        reviewTarget = null;
+        reviewReason = string.Empty;
+        ApprovalNotifier.NotifyChanged();
+        toast = ToastMessage.Success("Request rejected", $"BK-{target.id} for {target.studentName} has been declined.");
+    }
+
+    private void ReplaceRequest(ReservationApprovalItemDTO updated)
+    {
+        var idx = allRequests.FindIndex(r => r.id == updated.id);
+        if (idx >= 0) allRequests[idx] = updated;
+        else allRequests.Insert(0, updated);
+    }
+
+    // ---------------- Resources & Blocks ----------------
+
+    private async Task ToggleResourceStatusAsync(ResourcesFullDTO res)
+    {
+        busyResourceId = res.Id;
+        var nextStatus = res.status == Status.ACTIVE ? Status.INACTIVE : Status.ACTIVE;
+        var result = await AdminApi.SetResourceStatusAsync(res.Id, nextStatus);
+        busyResourceId = null;
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            toast = ToastMessage.Error("Could not update availability", result.ErrorMessage);
+            return;
+        }
+
+        var idx = allResources.FindIndex(r => r.Id == res.Id);
+        if (idx >= 0) allResources[idx] = result.Value;
+        resourcesById = allResources.ToDictionary(r => r.Id);
+        toast = ToastMessage.Success("Resource updated", $"{result.Value.resource_name} is now {result.Value.status}.");
+    }
+
+    private void OpenBlockModal(ResourcesFullDTO res)
+    {
+        modalError = null;
+        blockTargetResource = res;
+        blockDate = DateTime.Today;
+        blockStart = TimeSpan.FromHours(9);
+        blockEnd = TimeSpan.FromHours(11);
+        blockReason = string.Empty;
+    }
+
+    private void CloseBlockModal()
+    {
+        if (isSavingBlock) return;
+        modalError = null;
+        blockTargetResource = null;
+    }
+
+    private async Task CreateBlockAsync()
+    {
+        if (blockTargetResource is null) return;
+        modalError = null;
+        var start = blockDate.Date.Add(blockStart);
+        var end = blockDate.Date.Add(blockEnd);
+        if (end <= start)
+        {
+            modalError = "End time must be after start time.";
+            toast = ToastMessage.Error("Invalid interval", modalError);
+            return;
+        }
+
+        isSavingBlock = true;
+        var result = await AdminApi.CreateResourceBlockAsync(blockTargetResource.Id, new CreateResourceBlockDTO
+        {
+            resourceId = blockTargetResource.Id,
+            start_time = start,
+            end_time = end,
+            reason = blockReason
+        });
+        isSavingBlock = false;
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            modalError = result.ErrorMessage;
+            toast = ToastMessage.Error("Could not block interval", result.ErrorMessage);
+            return;
+        }
+
+        blocks.Add(result.Value);
+        blockReason = string.Empty;
+        toast = ToastMessage.Success("Interval blocked", $"{blockTargetResource.resource_name} is blocked for {start:dd MMM HH:mm}–{end:HH:mm}.");
+    }
+
+    private async Task DeleteBlockAsync(ResourceBlockDTO blk)
+    {
+        modalError = null;
+        busyBlockId = blk.id;
+        var result = await AdminApi.DeleteResourceBlockAsync(blk.id);
+        busyBlockId = null;
+
+        if (!result.IsSuccess)
+        {
+            modalError = result.ErrorMessage;
+            toast = ToastMessage.Error("Could not remove block", result.ErrorMessage);
+            return;
+        }
+
+        blocks.RemoveAll(b => b.id == blk.id);
+        toast = ToastMessage.Success("Block removed");
+    }
+
+    private void OpenCreateResourceModal()
+    {
+        modalError = null;
+        editingResourceId = null;
+        resourceForm = new ResourceUpsertDTO { is_room = true, status = Status.ACTIVE, max_concurrent_bookings = 1, capacity = 20 };
+        selectedProfessorIdText = string.Empty;
+        selectedParentRoomIdText = string.Empty;
+        showResourceModal = true;
+    }
+
+    private void OpenEditResourceModal(ResourcesFullDTO res)
+    {
+        modalError = null;
+        editingResourceId = res.Id;
+        var isRoom = !res.ParentId.HasValue && (res.capacity.HasValue || string.IsNullOrWhiteSpace(res.type));
+        resourceForm = new ResourceUpsertDTO
+        {
+            is_room = isRoom,
+            resource_name = res.resource_name,
+            ParentId = res.ParentId,
+            status = res.status,
+            is_approval_needed = res.is_approval_needed,
+            type = res.type,
+            equipment_model = res.equipment_model,
+            description = res.description,
+            serial_number = res.serial_number,
+            inventory_code = res.inventory_code,
+            capacity = isRoom ? Math.Max(1, res.capacity ?? 1) : res.capacity,
+            buildingId = res.buildingId,
+            image_url = res.image_url,
+            max_concurrent_bookings = Math.Max(1, res.max_concurrent_bookings),
+            min_booking_minutes = res.min_booking_minutes,
+            max_booking_minutes = res.max_booking_minutes,
+            max_bookings_per_user_per_week = res.max_bookings_per_user_per_week,
+            assigned_professor_id = res.assigned_professor_id
+        };
+        selectedProfessorIdText = res.assigned_professor_id?.ToString() ?? string.Empty;
+        selectedParentRoomIdText = res.ParentId?.ToString() ?? string.Empty;
+        showResourceModal = true;
+    }
+
+    private void CloseResourceModal()
+    {
+        if (isSavingResource) return;
+        modalError = null;
+        showResourceModal = false;
+    }
+
+    private async Task SaveResourceAsync()
+    {
+        modalError = null;
+        resourceForm.assigned_professor_id = int.TryParse(selectedProfessorIdText, out var pid) ? pid : null;
+        resourceForm.ParentId = !resourceForm.is_room && int.TryParse(selectedParentRoomIdText, out var parentId) ? parentId : null;
+
+        isSavingResource = true;
+        var result = editingResourceId.HasValue
+            ? await AdminApi.UpdateManagedResourceAsync(editingResourceId.Value, resourceForm)
+            : await AdminApi.CreateManagedResourceAsync(resourceForm);
+        isSavingResource = false;
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            modalError = result.ErrorMessage;
+            toast = ToastMessage.Error("Could not save resource", result.ErrorMessage);
+            return;
+        }
+
+        showResourceModal = false;
+        await LoadAllAsync();
+        toast = ToastMessage.Success(editingResourceId.HasValue ? "Resource updated" : "Resource created", result.Value.resource_name);
+    }
+
+    private async Task DeleteResourceAsync(ResourcesFullDTO res)
+    {
+        busyResourceId = res.Id;
+        var result = await AdminApi.DeleteResourceAsync(res.Id);
+        busyResourceId = null;
+
+        if (!result.IsSuccess)
+        {
+            toast = ToastMessage.Error("Could not delete resource", result.ErrorMessage);
+            return;
+        }
+
+        await LoadAllAsync();
+        toast = ToastMessage.Success("Resource deleted", res.resource_name);
+    }
+
+    // ---------------- Users & Snooze (Admin) ----------------
+
+    private void OpenSnoozeModal(AdminUserDTO u)
+    {
+        modalError = null;
+        snoozeTarget = u;
+        snoozeUntilLocal = IsSnoozed(u) && u.booking_banned_until.HasValue
+            ? ToLocal(u.booking_banned_until.Value)
+            : DateTime.Now.AddDays(3);
+        snoozeReason = u.booking_ban_reason ?? string.Empty;
+    }
+
+    private void CloseSnoozeModal()
+    {
+        if (snoozeTarget is not null && busyUserId == snoozeTarget.Id) return;
+        modalError = null;
+        snoozeTarget = null;
+    }
+
+    private void ApplySnoozePreset(int days)
+    {
+        snoozeUntilLocal = DateTime.Now.AddDays(days);
+    }
+
+    private async Task SaveSnoozeAsync()
+    {
+        if (snoozeTarget is null) return;
+        modalError = null;
+        var target = snoozeTarget;
+        busyUserId = target.Id;
+
+        var result = await AdminApi.SetUserSnoozeAsync(target.Id, new UserSnoozeUpdateDTO
+        {
+            banned_until = snoozeUntilLocal,
+            reason = snoozeReason
+        });
+        busyUserId = null;
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            modalError = result.ErrorMessage;
+            toast = ToastMessage.Error("Could not apply snooze", result.ErrorMessage);
+            return;
+        }
+
+        ReplaceUser(result.Value);
+        snoozeTarget = null;
+        toast = ToastMessage.Success("Booking snooze updated", $"{target.first_name} {target.last_name} cannot book until {ToLocal(result.Value.booking_banned_until!.Value):dd MMM · HH:mm}.");
+    }
+
+    private async Task ClearSnoozeAsync(AdminUserDTO u)
+    {
+        busyUserId = u.Id;
+        var result = await AdminApi.SetUserSnoozeAsync(u.Id, new UserSnoozeUpdateDTO { banned_until = null, reason = null });
+        busyUserId = null;
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            toast = ToastMessage.Error("Could not remove snooze", result.ErrorMessage);
+            return;
+        }
+
+        ReplaceUser(result.Value);
+        toast = ToastMessage.Success("Snooze removed", $"{u.first_name} {u.last_name} can create bookings again.");
+    }
+
+    private async Task ToggleProfessorRoleAsync(AdminUserDTO u)
+    {
+        busyUserId = u.Id;
+        var nextRole = u.role == Role.PROFESSOR ? Role.USER : Role.PROFESSOR;
+        var result = await AdminApi.SetUserRoleAsync(u.Id, nextRole);
+        busyUserId = null;
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            toast = ToastMessage.Error("Could not update role", result.ErrorMessage);
+            return;
+        }
+
+        await LoadAllAsync();
+        toast = ToastMessage.Success("Role updated", $"{u.first_name} is now {FormatRole(nextRole)}. Applies on next sign-in.");
+    }
+
+    private void ReplaceUser(AdminUserDTO updated)
+    {
+        var idx = users.FindIndex(x => x.Id == updated.Id);
+        if (idx >= 0) users[idx] = updated;
+    }
+
+    // ---------------- Helpers ----------------
+
+    private void ClearPendingFilters() { pendingUserSearch = string.Empty; pendingResourceFilter = string.Empty; pendingDateFilter = null; }
+    private void ClearWeekFilters() { weekUserSearch = string.Empty; weekResourceFilter = string.Empty; weekDateFilter = null; }
+    private void ClearHistoryFilters() { historyUserSearch = string.Empty; historyResourceFilter = string.Empty; historyStatusFilter = string.Empty; historyDateFilter = null; }
+
+    private static string FormatDateInput(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd") : string.Empty;
+    private static DateTime? ParseDateInput(ChangeEventArgs e) => DateTime.TryParse(e.Value?.ToString(), out var d) ? d.Date : null;
+
+    private static bool IsSnoozed(AdminUserDTO u) => u.booking_banned_until.HasValue && u.booking_banned_until.Value > DateTime.UtcNow;
+
+    private static DateTime ToLocal(DateTime dt) => dt.Kind == DateTimeKind.Utc
+        ? dt.ToLocalTime()
+        : DateTime.SpecifyKind(dt, DateTimeKind.Utc).ToLocalTime();
+
+    private static string FormatTimeRange(DateTime start, DateTime end)
+    {
+        var duration = end - start;
+        var durationText = duration.TotalHours >= 1
+            ? $"{duration.TotalHours:0.#} {(duration.TotalHours == 1 ? "hour" : "hours")}"
+            : $"{(int)duration.TotalMinutes} min";
+        return $"{start:HH:mm}–{end:HH:mm} · {durationText}";
+    }
+
+    private static string FormatRole(Role role) => role switch
+    {
+        Role.ADMIN => "Administrator",
+        Role.PROFESSOR => "Professor",
+        _ => "Student"
+    };
+
+    private static string GetRolePillClass(Role role) => role switch
+    {
+        Role.ADMIN => "pill-admin",
+        Role.PROFESSOR => "pill-prof",
+        _ => string.Empty
+    };
+
+    private static string GetStatusLabel(ReservationStatus status) => status switch
+    {
+        ReservationStatus.CONFIRMED => "Approved",
+        ReservationStatus.PENDING => "Pending",
+        ReservationStatus.CANCELED => "Canceled",
+        ReservationStatus.REJECTED => "Rejected",
+        _ => status.ToString()
+    };
+
+    private static string GetStatusVariant(ReservationStatus status) => status switch
+    {
+        ReservationStatus.CONFIRMED => "confirmed",
+        ReservationStatus.PENDING => "pending",
+        ReservationStatus.CANCELED => "canceled",
+        ReservationStatus.REJECTED => "rejected",
+        _ => "neutral"
+    };
+
+    private static string? GetStatusIcon(ReservationStatus status) => status switch
+    {
+        ReservationStatus.CONFIRMED => "images/icon-check.svg",
+        ReservationStatus.PENDING => "images/icon-clock.svg",
+        _ => null
+    };
+
+    private static string GetHistoryAuditText(ReservationApprovalItemDTO item)
+    {
+        if (item.status_rezervare == ReservationStatus.CANCELED)
+        {
+            return item.canceled_at.HasValue
+                ? $"Canceled {ToLocal(item.canceled_at.Value):dd MMM yyyy HH:mm}"
+                : "Canceled";
+        }
+        if (item.reviewed_at.HasValue)
+        {
+            var reviewer = !string.IsNullOrWhiteSpace(item.approvedByName) ? $" by {item.approvedByName}" : string.Empty;
+            return $"Reviewed {ToLocal(item.reviewed_at.Value):dd MMM yyyy HH:mm}{reviewer}";
+        }
+        return $"Requested {ToLocal(item.created_at):dd MMM yyyy}";
+    }
+}

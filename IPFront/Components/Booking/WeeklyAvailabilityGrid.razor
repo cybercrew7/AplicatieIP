@@ -18,6 +18,9 @@
                 <span class="legend-swatch booked"></span> Booked
             </span>
             <span class="legend-item">
+                <span class="legend-swatch blocked"></span> Blocked
+            </span>
+            <span class="legend-item">
                 <span class="legend-swatch past"></span> Past
             </span>
             <span class="legend-item">
@@ -50,17 +53,19 @@
                         @foreach (var day in WeekDays)
                         {
                             var isBooked = IsBooked(day, slot);
-                            var isPast = !isBooked && day.Date.Add(slot) < DateTime.Now;
-                            var isBlocked = isBooked || isPast;
+                            var intervalBlock = GetIntervalBlock(day, slot);
+                            var isIntervalBlocked = intervalBlock is not null;
+                            var isPast = !isBooked && !isIntervalBlocked && day.Date.Add(slot) < DateTime.Now;
+                            var isBlocked = isBooked || isIntervalBlocked || isPast;
                             var isSelected = !isBlocked && IsSlotSelected(day, slot);
 
                             var pillCss = isSelected
                                 ? "selected"
-                                : (isBooked ? "booked" : (isPast ? "past" : "available"));
+                                : (isBooked ? "booked" : (isIntervalBlocked ? "blocked" : (isPast ? "past" : "available")));
 
                             <td class="slot-cell @(isBlocked ? "is-blocked" : "is-interactive")"
                                 @onclick="() => HandleSlotClickAsync(day, slot, isBlocked)">
-                                <div class="slot-pill @pillCss" title="@GetSlotTooltip(day, slot, isBooked, isPast)">
+                                <div class="slot-pill @pillCss" title="@GetSlotTooltip(day, slot, isBooked, intervalBlock, isPast)">
                                     @if (isSelected && slot == SelectedStartTime)
                                     {
                                         <div class="slot-label-group">
@@ -71,6 +76,10 @@
                                     else if (isBooked)
                                     {
                                         <span class="slot-label">Booked</span>
+                                    }
+                                    else if (isIntervalBlocked)
+                                    {
+                                        <span class="slot-label">Blocked</span>
                                     }
                                     else if (isPast)
                                     {
@@ -95,6 +104,7 @@
     [Parameter] public DateTime WeekStartDate { get; set; }
     [Parameter] public IReadOnlyList<TimeSpan> TimeSlots { get; set; } = [];
     [Parameter] public IReadOnlyList<ReservationFullDTO> Reservations { get; set; } = [];
+    [Parameter] public IReadOnlyList<ResourceBlockDTO> BlockedIntervals { get; set; } = [];
     [Parameter] public int MaxConcurrentBookings { get; set; } = 1;
 
     [Parameter] public DateTime SelectedDate { get; set; }
@@ -133,10 +143,17 @@
         return count >= limit;
     }
 
+    private ResourceBlockDTO? GetIntervalBlock(DateTime day, TimeSpan slot)
+    {
+        var slotStart = day.Date.Add(slot);
+        var slotEnd = slotStart.AddHours(1);
+        return BlockedIntervals.FirstOrDefault(b => b.start_time < slotEnd && b.end_time > slotStart);
+    }
+
     private bool IsSlotBlocked(DateTime day, TimeSpan slot)
     {
         var slotStart = day.Date.Add(slot);
-        return slotStart < DateTime.Now || IsBooked(day, slot);
+        return slotStart < DateTime.Now || IsBooked(day, slot) || GetIntervalBlock(day, slot) is not null;
     }
 
     private bool IsSlotSelected(DateTime day, TimeSpan slot)
@@ -144,10 +161,16 @@
            && slot >= SelectedStartTime
            && slot < SelectedEndTime;
 
-    private static string GetSlotTooltip(DateTime day, TimeSpan slot, bool isBooked, bool isPast)
+    private static string GetSlotTooltip(DateTime day, TimeSpan slot, bool isBooked, ResourceBlockDTO? block, bool isPast)
     {
         var range = $"{day:ddd dd MMM} {slot:hh\\:mm}–{slot.Add(TimeSpan.FromHours(1)):hh\\:mm}";
         if (isBooked) return $"{range} — Booked";
+        if (block is not null)
+        {
+            return string.IsNullOrWhiteSpace(block.reason)
+                ? $"{range} — Blocked by staff"
+                : $"{range} — Blocked: {block.reason}";
+        }
         if (isPast) return $"{range} — Past";
         return $"{range} — Available";
     }

@@ -47,6 +47,7 @@
 
 @code {
     private UserMinDTO? currentUser;
+    private int? syncedUserId;
     private bool isMobileNavOpen;
 
     protected override async Task OnInitializedAsync()
@@ -64,9 +65,16 @@
     {
         if (currentUser is null)
         {
+            syncedUserId = null;
             return;
         }
 
+        if (syncedUserId == currentUser.Id)
+        {
+            return;
+        }
+
+        syncedUserId = currentUser.Id;
         var profile = await CurrentUserService.GetProfileAsync();
         if (profile.IsSuccess)
         {
@@ -97,6 +105,15 @@
     private void HandleCurrentUserChanged()
     {
         currentUser = CurrentUserService.CurrentUser;
+        if (currentUser is not null && syncedUserId != currentUser.Id)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await SyncThemeAsync();
+                StateHasChanged();
+            });
+            return;
+        }
         _ = InvokeAsync(StateHasChanged);
     }
 

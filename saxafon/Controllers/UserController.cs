@@ -31,9 +31,17 @@ namespace saxafon.Controllers
 
         }
 
-        /// <summary>Admin: promote a user to ADMIN or demote to USER. The new role applies at the user's next sign-in.</summary>
+        /// <summary>Admin: returns users with their booking snooze status.</summary>
+        [Authorize(Roles = nameof(Role.ADMIN))]
+        [HttpGet("manage")]
+        public async Task<ActionResult<IEnumerable<AdminUserDTO>>> GetUsersForAdminApi()
+        {
+            return Ok(await userService.GetUsersForAdminAsync());
+        }
+
+        /// <summary>Admin: toggles a non-admin user's role between USER and PROFESSOR. The new role applies at the user's next sign-in.</summary>
         /// <response code="200">The updated user.</response>
-        /// <response code="400">An admin tried to change their own role, or the role is unknown.</response>
+        /// <response code="400">Validation failed or target is an admin.</response>
         /// <response code="404">No active user with this id.</response>
         [Authorize(Roles = nameof(Role.ADMIN))]
         [HttpPut("{id:int}/role")]
@@ -48,6 +56,23 @@ namespace saxafon.Controllers
             }
 
             var result = await userService.SetRole(adminId, id, update.role);
+            return result.IsSuccess ? Ok(result.Value) : MapFailure(result);
+        }
+
+        /// <summary>Admin: sets or clears a temporary booking snooze on a non-admin user.</summary>
+        [Authorize(Roles = nameof(Role.ADMIN))]
+        [HttpPut("{id:int}/snooze")]
+        [ProducesResponseType(typeof(AdminUserDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<AdminUserDTO>> SetUserSnoozeApi(int id, UserSnoozeUpdateDTO update)
+        {
+            if (!User.TryGetUserId(out var adminId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await userService.SetBookingSnooze(adminId, id, update);
             return result.IsSuccess ? Ok(result.Value) : MapFailure(result);
         }
 
@@ -148,7 +173,7 @@ namespace saxafon.Controllers
             {
                 return Unauthorized();
             }
-            if (!User.IsOwnerOrAdmin(id))
+            if (!User.IsOwner(id))
             {
                 return Forbid();
             }
@@ -173,7 +198,7 @@ namespace saxafon.Controllers
             {
                 return Unauthorized();
             }
-            if (!User.IsOwnerOrAdmin(id))
+            if (!User.IsOwner(id))
             {
                 return Forbid();
             }

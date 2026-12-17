@@ -43,6 +43,11 @@ namespace saxafon.Models
         public bool reservation_reminders_enabled { get; set; } = true;
         public Shared.Theme theme { get; set; } = Shared.Theme.SYSTEM;
 
+        // Temporary booking suspension (snooze) set by an admin.
+        public DateTime? booking_banned_until { get; set; }
+        [MaxLength(300)]
+        public string? booking_ban_reason { get; set; }
+
 
     }
 }

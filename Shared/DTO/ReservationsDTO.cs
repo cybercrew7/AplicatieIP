@@ -29,7 +29,8 @@ namespace Shared.DTO
     public record ReservationCancelDTO(
         int id,
         int resourceId,
-        int userId
+        int userId,
+        string? reason = null
     );
 
     public record ReservationCancelResponseDTO(
@@ -85,11 +86,39 @@ namespace Shared.DTO
         int? approved_by_user_id,
         string? approvedByName,
         DateTime? reviewed_at,
-        string? rejection_or_cancel_reason
+        string? rejection_or_cancel_reason,
+        DateTime? canceled_at = null
     );
 
     public class ReservationReviewRequestDTO
     {
+        [StringLength(300, ErrorMessage = "Reason cannot exceed 300 characters.")]
+        public string? reason { get; set; }
+    }
+
+    public record ResourceBlockDTO(
+        int id,
+        int resourceId,
+        string resourceName,
+        int createdByUserId,
+        string createdByName,
+        DateTime start_time,
+        DateTime end_time,
+        string? reason,
+        DateTime created_at
+    );
+
+    public class CreateResourceBlockDTO
+    {
+        [Required]
+        public int resourceId { get; set; }
+
+        [Required]
+        public DateTime start_time { get; set; }
+
+        [Required]
+        public DateTime end_time { get; set; }
+
         [StringLength(300, ErrorMessage = "Reason cannot exceed 300 characters.")]
         public string? reason { get; set; }
     }

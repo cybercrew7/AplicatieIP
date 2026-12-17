@@ -12,6 +12,7 @@ namespace saxafon.Data
         public DbSet<Rooms> Rooms { get; set; } = null!;
         public DbSet<Equipments> Equipments { get; set; } = null!;
         public DbSet<Reservations> Reservations { get; set; } = null!;
+        public DbSet<ResourceBlock> ResourceBlocks { get; set; } = null!;
 
 
 
@@ -55,6 +56,24 @@ namespace saxafon.Data
                 .WithMany()
                 .HasForeignKey(r => r.approved_by_user_id)
                 .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<Resources>()
+                .HasOne(r => r.assigned_professor)
+                .WithMany()
+                .HasForeignKey(r => r.assigned_professor_id)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<ResourceBlock>()
+                .HasOne(b => b.Resource)
+                .WithMany()
+                .HasForeignKey(b => b.ResourceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<ResourceBlock>()
+                .HasOne(b => b.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(b => b.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Cascade);
          
             base.OnModelCreating(modelBuilder);
         }

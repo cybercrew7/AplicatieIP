@@ -152,13 +152,28 @@ namespace IPFront.Service
 
             if (mediaType is not null && mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
             {
-                try
+                var raw = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim();
+                if (!string.IsNullOrEmpty(raw))
                 {
-                    error = await response.Content.ReadFromJsonAsync<ApiErrorDTO>(cancellationToken);
-                }
-                catch (JsonException)
-                {
-                    error = null;
+                    try
+                    {
+                        if (raw.StartsWith('{'))
+                        {
+                            error = JsonSerializer.Deserialize<ApiErrorDTO>(raw, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                        }
+                        else if (raw.StartsWith('"'))
+                        {
+                            var message = JsonSerializer.Deserialize<string>(raw);
+                            if (!string.IsNullOrWhiteSpace(message))
+                            {
+                                error = new ApiErrorDTO { title = message.Trim() };
+                            }
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        error = null;
+                    }
                 }
             }
             else if (string.Equals(mediaType, "text/plain", StringComparison.OrdinalIgnoreCase))

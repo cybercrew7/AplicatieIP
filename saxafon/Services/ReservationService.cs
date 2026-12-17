@@ -1,13 +1,12 @@
 ﻿using saxafon.Data;
+using Shared;
 using Shared.DTO;
 using Microsoft.EntityFrameworkCore;
 using saxafon.Models;
 using System.Linq.Expressions;
 
-
 namespace saxafon.Services
 {
-
     public interface IReservationService
     {
         Task<IEnumerable<ReservationFullDTO>> GetAllReservations();
@@ -15,29 +14,27 @@ namespace saxafon.Services
         Task<IEnumerable<ReservationFullDTO>> GetReservationByResourceId(int resourceId);
         Task<IEnumerable<ReservationFullDTO>> GetAllReservationByUserId(int UserID);
         Task<IEnumerable<ReservationFullDTO>> GetCurrentReservationByUserId(int UserId);
-        Task<ReservationCancelResponseDTO> CancelReservation(ReservationCancelDTO reservation, int authenticatedUserId, bool isAdmin);
+        Task<ReservationCancelResponseDTO> CancelReservation(ReservationCancelDTO reservation, int authenticatedUserId, bool isAdmin, bool isProfessor);
         Task<IEnumerable<ReservationViewDTO>> ShowCurrentWeekReservations(int resoruceId);
 
         Task<ReservationFullDTO> CreateReservation(ReservationCreateDTO reservation);
 
-        Task<IEnumerable<ReservationApprovalItemDTO>> GetApprovalQueueAsync(Shared.ReservationStatus? statusFilter = null);
-        Task<int> GetPendingApprovalCountAsync();
-        Task<ReservationApprovalItemDTO> ApproveReservationAsync(int reservationId, int reviewerUserId, string? note = null);
-        Task<ReservationApprovalItemDTO> RejectReservationAsync(int reservationId, int reviewerUserId, string? reason = null);
-
+        Task<int> AutoCancelExpiredPendingReservationsAsync();
+        Task<IEnumerable<ReservationApprovalItemDTO>> GetApprovalQueueAsync(int callerUserId, bool isAdmin, ReservationStatus? statusFilter = null);
+        Task<int> GetPendingApprovalCountAsync(int callerUserId, bool isAdmin);
+        Task<ReservationApprovalItemDTO> ApproveReservationAsync(int reservationId, int reviewerUserId, bool isAdmin, string? note = null);
+        Task<ReservationApprovalItemDTO> RejectReservationAsync(int reservationId, int reviewerUserId, bool isAdmin, string? reason = null);
     }
-
 
     public class ReservationService : IReservationService
     {
-
         private readonly AppDbContext context;
+
         public ReservationService(AppDbContext _context)
         {
             context = _context;
         }
 
-        // Single projection used by every query, so new fields are mapped in one place.
         private static readonly Expression<Func<Reservations, ReservationFullDTO>> ToFullDTO = r => new ReservationFullDTO(
             r.Id,
             r.ResourceId,
@@ -54,8 +51,37 @@ namespace saxafon.Services
         );
         private static readonly Func<Reservations, ReservationFullDTO> ToFullDTOCompiled = ToFullDTO.Compile();
 
+        public async Task<int> AutoCancelExpiredPendingReservationsAsync()
+        {
+            int offset = ((int)DateTime.Today.DayOfWeek + 6) % 7;
+            var currentWeekStartLocal = DateTime.Today.AddDays(-offset);
+            var currentWeekStartUtc = DateTime.SpecifyKind(currentWeekStartLocal, DateTimeKind.Local).ToUniversalTime();
+
+            var expired = await context.Reservations
+                .Where(r => r.status_rezervare == ReservationStatus.PENDING
+                    && (r.created_at < currentWeekStartUtc || r.start_time < currentWeekStartLocal))
+                .ToListAsync();
+
+            if (expired.Count == 0)
+            {
+                return 0;
+            }
+
+            var nowUtc = DateTime.UtcNow;
+            foreach (var r in expired)
+            {
+                r.status_rezervare = ReservationStatus.CANCELED;
+                r.canceled_at = nowUtc;
+                r.rejection_or_cancel_reason = "Automatically canceled because it was not approved within the week it was requested.";
+            }
+
+            await context.SaveChangesAsync();
+            return expired.Count;
+        }
+
         public async Task<IEnumerable<ReservationFullDTO>> GetAllReservations()
         {
+            await AutoCancelExpiredPendingReservationsAsync();
             return await context.Reservations.Select(ToFullDTO).ToListAsync();
         }
 
@@ -66,48 +92,64 @@ namespace saxafon.Services
 
         public async Task<IEnumerable<ReservationFullDTO>> GetReservationByResourceId(int resourceId)
         {
+            await AutoCancelExpiredPendingReservationsAsync();
             return await context.Reservations.Where(r => r.ResourceId == resourceId).Select(ToFullDTO).ToListAsync();
         }
 
         public async Task<IEnumerable<ReservationFullDTO>> GetAllReservationByUserId(int UserID)
         {
+            await AutoCancelExpiredPendingReservationsAsync();
             return await context.Reservations.Where(r => r.UserId == UserID).Select(ToFullDTO).ToListAsync();
         }
 
         public async Task<IEnumerable<ReservationFullDTO>> GetCurrentReservationByUserId(int UserId)
         {
+            await AutoCancelExpiredPendingReservationsAsync();
             return await context.Reservations
                 .Where(r => r.end_time > DateTime.UtcNow
                     && r.UserId == UserId
-                    && r.status_rezervare != Shared.ReservationStatus.CANCELED
-                    && r.status_rezervare != Shared.ReservationStatus.REJECTED)
+                    && r.status_rezervare != ReservationStatus.CANCELED
+                    && r.status_rezervare != ReservationStatus.REJECTED)
                 .Select(ToFullDTO)
                 .ToListAsync();
         }
 
-        public async Task<ReservationCancelResponseDTO> CancelReservation(ReservationCancelDTO reservation, int authenticatedUserId, bool isAdmin)
+        public async Task<ReservationCancelResponseDTO> CancelReservation(ReservationCancelDTO reservation, int authenticatedUserId, bool isAdmin, bool isProfessor)
         {
-
-
-            var query = await context.Reservations.FirstOrDefaultAsync(r => r.Id == reservation.id);
+            var query = await context.Reservations
+                .Include(r => r.Resource)
+                    .ThenInclude(res => res.Parent)
+                .FirstOrDefaultAsync(r => r.Id == reservation.id);
 
             if (query == null)
             {
                 throw new KeyNotFoundException("Reservation not found.");
             }
 
-            if (!isAdmin && (reservation.userId != authenticatedUserId || query.UserId != authenticatedUserId))
+            var isAssignedProfessor = isProfessor && ResourcesService.GetEffectiveProfessorId(query.Resource) == authenticatedUserId;
+            var isOwner = query.UserId == authenticatedUserId && reservation.userId == authenticatedUserId;
+
+            if (!isAdmin && !isAssignedProfessor && !isOwner)
             {
                 throw new UnauthorizedAccessException("You are not authorized to cancel this reservation.");
             }
 
-            if (query.status_rezervare == Shared.ReservationStatus.CANCELED || query.status_rezervare == Shared.ReservationStatus.REJECTED)
+            if (query.status_rezervare == ReservationStatus.CANCELED || query.status_rezervare == ReservationStatus.REJECTED)
             {
                 throw new InvalidOperationException("This reservation can no longer be canceled.");
             }
 
-            query.status_rezervare = Shared.ReservationStatus.CANCELED;
+            query.status_rezervare = ReservationStatus.CANCELED;
             query.canceled_at = DateTime.UtcNow;
+            if (!string.IsNullOrWhiteSpace(reservation.reason))
+            {
+                query.rejection_or_cancel_reason = reservation.reason.Trim();
+            }
+            else if ((isAdmin || isAssignedProfessor) && query.UserId != authenticatedUserId)
+            {
+                query.rejection_or_cancel_reason = isAdmin ? "Canceled by administrator." : "Canceled by professor.";
+            }
+
             await context.SaveChangesAsync();
 
             return new ReservationCancelResponseDTO(
@@ -116,9 +158,10 @@ namespace saxafon.Services
             );
         }
 
-
         public async Task<IEnumerable<ReservationViewDTO>> ShowCurrentWeekReservations(int resoruceId)
         {
+            await AutoCancelExpiredPendingReservationsAsync();
+
             int days = (int)(DateTime.Today.DayOfWeek + 6) % 7;
             DateTime StartofWeek = DateTime.Today.AddDays(-days);
             DateTime EndnofWeek = StartofWeek.AddDays(7);
@@ -127,8 +170,8 @@ namespace saxafon.Services
                 .Where(r => r.ResourceId == resoruceId
                     && r.start_time >= StartofWeek
                     && r.end_time <= EndnofWeek
-                    && r.status_rezervare != Shared.ReservationStatus.CANCELED
-                    && r.status_rezervare != Shared.ReservationStatus.REJECTED)
+                    && r.status_rezervare != ReservationStatus.CANCELED
+                    && r.status_rezervare != ReservationStatus.REJECTED)
                 .Select(e => new ReservationViewDTO(
                     e.Id,
                     e.ResourceId,
@@ -154,10 +197,17 @@ namespace saxafon.Services
                 throw new ArgumentException("Cannot create a booking in the past.");
             }
 
-            var userExists = await context.Users.AnyAsync(u => u.Id == reservation.userId && u.deleted_at == null);
-            if (!userExists)
+            var user = await context.Users.FirstOrDefaultAsync(u => u.Id == reservation.userId && u.deleted_at == null);
+            if (user == null)
             {
                 throw new KeyNotFoundException("User not found.");
+            }
+
+            if (user.booking_banned_until.HasValue && user.booking_banned_until.Value > DateTime.UtcNow)
+            {
+                var untilLocal = DateTime.SpecifyKind(user.booking_banned_until.Value, DateTimeKind.Utc).ToLocalTime();
+                var reasonText = string.IsNullOrWhiteSpace(user.booking_ban_reason) ? string.Empty : $" Reason: {user.booking_ban_reason}";
+                throw new InvalidOperationException($"Your booking access is temporarily suspended until {untilLocal:dd MMM yyyy HH:mm}.{reasonText}");
             }
 
             var resource = await context.Resources.FirstOrDefaultAsync(r => r.Id == reservation.resourceId && r.deleted_at == null);
@@ -165,9 +215,25 @@ namespace saxafon.Services
             {
                 throw new KeyNotFoundException("Resource not found.");
             }
-            if (resource.status != Shared.Status.ACTIVE)
+            if (resource.status != Status.ACTIVE)
             {
                 throw new InvalidOperationException("This resource is not available for booking.");
+            }
+
+            // Blocked intervals on this resource or its parent room
+            var blockIds = resource.ParentId.HasValue
+                ? new[] { resource.Id, resource.ParentId.Value }
+                : new[] { resource.Id };
+            var activeBlock = await context.ResourceBlocks
+                .AsNoTracking()
+                .Where(b => blockIds.Contains(b.ResourceId)
+                    && b.start_time < reservation.end_time
+                    && b.end_time > reservation.start_time)
+                .FirstOrDefaultAsync();
+            if (activeBlock != null)
+            {
+                var blockReason = string.IsNullOrWhiteSpace(activeBlock.reason) ? string.Empty : $" ({activeBlock.reason})";
+                throw new InvalidOperationException($"This time interval is blocked by staff{blockReason}.");
             }
 
             // Booking duration rules
@@ -198,10 +264,10 @@ namespace saxafon.Services
             var overlapping = await context.Reservations.CountAsync(r => r.ResourceId == reservation.resourceId
                 && r.start_time < reservation.end_time
                 && r.end_time > reservation.start_time
-                && r.status_rezervare != Shared.ReservationStatus.CANCELED
-                && r.status_rezervare != Shared.ReservationStatus.REJECTED);
+                && r.status_rezervare != ReservationStatus.CANCELED
+                && r.status_rezervare != ReservationStatus.REJECTED);
 
-            if (overlapping >= resource.max_concurrent_bookings)
+            if (overlapping >= Math.Max(1, resource.max_concurrent_bookings))
             {
                 throw new InvalidOperationException("The reservation time overlaps with an existing reservation.");
             }
@@ -217,8 +283,8 @@ namespace saxafon.Services
                     && r.UserId == reservation.userId
                     && r.start_time >= weekStart
                     && r.start_time < weekEnd
-                    && r.status_rezervare != Shared.ReservationStatus.CANCELED
-                    && r.status_rezervare != Shared.ReservationStatus.REJECTED);
+                    && r.status_rezervare != ReservationStatus.CANCELED
+                    && r.status_rezervare != ReservationStatus.REJECTED);
 
                 if (userBookingsThisWeek >= resource.max_bookings_per_user_per_week.Value)
                 {
@@ -228,12 +294,11 @@ namespace saxafon.Services
 
             var query = context.Reservations.Add(new Reservations
             {
-
                 Id = 0,
                 ResourceId = reservation.resourceId,
                 UserId = reservation.userId,
                 purpose = reservation.prupose,
-                status_rezervare = resource.is_approval_needed ? Shared.ReservationStatus.PENDING : Shared.ReservationStatus.CONFIRMED,
+                status_rezervare = resource.is_approval_needed ? ReservationStatus.PENDING : ReservationStatus.CONFIRMED,
                 start_time = reservation.start_time,
                 end_time = reservation.end_time,
                 expected_attendees = reservation.expected_attendees,
@@ -245,17 +310,26 @@ namespace saxafon.Services
             return ToFullDTOCompiled(query.Entity);
         }
 
-        public async Task<IEnumerable<ReservationApprovalItemDTO>> GetApprovalQueueAsync(Shared.ReservationStatus? statusFilter = null)
+        public async Task<IEnumerable<ReservationApprovalItemDTO>> GetApprovalQueueAsync(int callerUserId, bool isAdmin, ReservationStatus? statusFilter = null)
         {
+            await AutoCancelExpiredPendingReservationsAsync();
+
             var query = context.Reservations
                 .AsNoTracking()
                 .Include(r => r.Resource)
                     .ThenInclude(res => res.Parent)
                 .Include(r => r.user)
                 .Include(r => r.approved_by_user)
-                .Where(r => r.Resource.is_approval_needed
-                    || r.status_rezervare == Shared.ReservationStatus.PENDING
-                    || r.reviewed_at != null);
+                .Where(r => r.Resource.deleted_at == null);
+
+            if (!isAdmin)
+            {
+                query = query.Where(r =>
+                    r.Resource.assigned_professor_id == callerUserId
+                    || (r.Resource.assigned_professor_id == null
+                        && r.Resource.Parent != null
+                        && r.Resource.Parent.assigned_professor_id == callerUserId));
+            }
 
             if (statusFilter.HasValue)
             {
@@ -265,19 +339,32 @@ namespace saxafon.Services
             var items = await query.ToListAsync();
 
             return items
-                .OrderBy(r => r.status_rezervare == Shared.ReservationStatus.PENDING ? 0 : 1)
+                .OrderBy(r => r.status_rezervare == ReservationStatus.PENDING ? 0 : 1)
                 .ThenByDescending(r => r.created_at)
                 .Select(MapToApprovalItemDTO)
                 .ToList();
         }
 
-        public async Task<int> GetPendingApprovalCountAsync()
+        public async Task<int> GetPendingApprovalCountAsync(int callerUserId, bool isAdmin)
         {
-            return await context.Reservations
-                .CountAsync(r => r.status_rezervare == Shared.ReservationStatus.PENDING);
+            await AutoCancelExpiredPendingReservationsAsync();
+
+            var query = context.Reservations
+                .Where(r => r.status_rezervare == ReservationStatus.PENDING && r.Resource.deleted_at == null);
+
+            if (!isAdmin)
+            {
+                query = query.Where(r =>
+                    r.Resource.assigned_professor_id == callerUserId
+                    || (r.Resource.assigned_professor_id == null
+                        && r.Resource.Parent != null
+                        && r.Resource.Parent.assigned_professor_id == callerUserId));
+            }
+
+            return await query.CountAsync();
         }
 
-        public async Task<ReservationApprovalItemDTO> ApproveReservationAsync(int reservationId, int reviewerUserId, string? note = null)
+        public async Task<ReservationApprovalItemDTO> ApproveReservationAsync(int reservationId, int reviewerUserId, bool isAdmin, string? note = null)
         {
             var reservation = await context.Reservations
                 .Include(r => r.Resource)
@@ -290,9 +377,26 @@ namespace saxafon.Services
                 throw new KeyNotFoundException("Reservation not found.");
             }
 
-            if (reservation.status_rezervare != Shared.ReservationStatus.PENDING)
+            if (!isAdmin && ResourcesService.GetEffectiveProfessorId(reservation.Resource) != reviewerUserId)
+            {
+                throw new UnauthorizedAccessException("You can only review requests for resources assigned to you.");
+            }
+
+            if (reservation.status_rezervare != ReservationStatus.PENDING)
             {
                 throw new InvalidOperationException("Only pending reservations can be approved.");
+            }
+
+            var blockIds = reservation.Resource.ParentId.HasValue
+                ? new[] { reservation.ResourceId, reservation.Resource.ParentId.Value }
+                : new[] { reservation.ResourceId };
+            var hasBlock = await context.ResourceBlocks.AnyAsync(b =>
+                blockIds.Contains(b.ResourceId)
+                && b.start_time < reservation.end_time
+                && b.end_time > reservation.start_time);
+            if (hasBlock)
+            {
+                throw new InvalidOperationException("Cannot approve this request because the time slot overlaps a blocked interval.");
             }
 
             var confirmedOverlap = await context.Reservations.CountAsync(r =>
@@ -300,7 +404,7 @@ namespace saxafon.Services
                 && r.ResourceId == reservation.ResourceId
                 && r.start_time < reservation.end_time
                 && r.end_time > reservation.start_time
-                && r.status_rezervare == Shared.ReservationStatus.CONFIRMED);
+                && r.status_rezervare == ReservationStatus.CONFIRMED);
 
             if (confirmedOverlap >= Math.Max(1, reservation.Resource.max_concurrent_bookings))
             {
@@ -313,7 +417,7 @@ namespace saxafon.Services
                 throw new KeyNotFoundException("Reviewer account not found.");
             }
 
-            reservation.status_rezervare = Shared.ReservationStatus.CONFIRMED;
+            reservation.status_rezervare = ReservationStatus.CONFIRMED;
             reservation.approved_by_user_id = reviewerUserId;
             reservation.approved_by_user = reviewer;
             reservation.reviewed_at = DateTime.UtcNow;
@@ -323,7 +427,7 @@ namespace saxafon.Services
             return MapToApprovalItemDTO(reservation);
         }
 
-        public async Task<ReservationApprovalItemDTO> RejectReservationAsync(int reservationId, int reviewerUserId, string? reason = null)
+        public async Task<ReservationApprovalItemDTO> RejectReservationAsync(int reservationId, int reviewerUserId, bool isAdmin, string? reason = null)
         {
             var reservation = await context.Reservations
                 .Include(r => r.Resource)
@@ -336,7 +440,12 @@ namespace saxafon.Services
                 throw new KeyNotFoundException("Reservation not found.");
             }
 
-            if (reservation.status_rezervare != Shared.ReservationStatus.PENDING)
+            if (!isAdmin && ResourcesService.GetEffectiveProfessorId(reservation.Resource) != reviewerUserId)
+            {
+                throw new UnauthorizedAccessException("You can only review requests for resources assigned to you.");
+            }
+
+            if (reservation.status_rezervare != ReservationStatus.PENDING)
             {
                 throw new InvalidOperationException("Only pending reservations can be rejected.");
             }
@@ -347,12 +456,12 @@ namespace saxafon.Services
                 throw new KeyNotFoundException("Reviewer account not found.");
             }
 
-            reservation.status_rezervare = Shared.ReservationStatus.REJECTED;
+            reservation.status_rezervare = ReservationStatus.REJECTED;
             reservation.approved_by_user_id = reviewerUserId;
             reservation.approved_by_user = reviewer;
             reservation.reviewed_at = DateTime.UtcNow;
             reservation.rejection_or_cancel_reason = string.IsNullOrWhiteSpace(reason)
-                ? "Rejected by professor."
+                ? (isAdmin ? "Rejected by administrator." : "Rejected by professor.")
                 : reason.Trim();
 
             await context.SaveChangesAsync();
@@ -408,7 +517,8 @@ namespace saxafon.Services
                 r.approved_by_user_id,
                 reviewerName,
                 r.reviewed_at,
-                r.rejection_or_cancel_reason
+                r.rejection_or_cancel_reason,
+                r.canceled_at
             );
         }
     }

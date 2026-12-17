@@ -247,3 +247,12 @@ code {
         margin: 0 0 20px 0;
         color: var(--ul-text-muted);
     }
+
+[data-theme="dark"] img[src*="images/icon-"]:not(.nav-icon):not(.logo-img):not(.mobile-logo-img):not(.auth-logo-img) {
+    filter: brightness(0) invert(0.88);
+}
+
+select option {
+    background-color: var(--ul-surface);
+    color: var(--ul-text);
+}

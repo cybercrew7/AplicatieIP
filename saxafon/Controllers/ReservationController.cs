@@ -125,14 +125,15 @@ namespace saxafon.Controllers
             }
 
             var isAdmin = User.IsAdmin();
-            if (!isAdmin && reservation.userId != currentUserId)
+            var isProfessor = User.IsProfessor();
+            if (!isAdmin && !isProfessor && reservation.userId != currentUserId)
             {
                 return Forbid();
             }
 
             try
             {
-                var result = await reservationService.CancelReservation(reservation, currentUserId, isAdmin);
+                var result = await reservationService.CancelReservation(reservation, currentUserId, isAdmin, isProfessor);
                 return Ok(result);
             }
             catch (UnauthorizedAccessException)
@@ -198,7 +199,12 @@ namespace saxafon.Controllers
         [HttpGet("approvals")]
         public async Task<ActionResult<IEnumerable<ReservationApprovalItemDTO>>> GetApprovalQueueApi([FromQuery] ReservationStatus? status = null)
         {
-            var result = await reservationService.GetApprovalQueueAsync(status);
+            if (!User.TryGetUserId(out var callerUserId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await reservationService.GetApprovalQueueAsync(callerUserId, User.IsAdmin(), status);
             return Ok(result);
         }
 
@@ -206,7 +212,12 @@ namespace saxafon.Controllers
         [HttpGet("approvals/pending-count")]
         public async Task<ActionResult<int>> GetPendingApprovalCountApi()
         {
-            var count = await reservationService.GetPendingApprovalCountAsync();
+            if (!User.TryGetUserId(out var callerUserId))
+            {
+                return Unauthorized();
+            }
+
+            var count = await reservationService.GetPendingApprovalCountAsync(callerUserId, User.IsAdmin());
             return Ok(count);
         }
 
@@ -221,8 +232,12 @@ namespace saxafon.Controllers
 
             try
             {
-                var result = await reservationService.ApproveReservationAsync(id, reviewerUserId, review?.reason);
+                var result = await reservationService.ApproveReservationAsync(id, reviewerUserId, User.IsAdmin(), review?.reason);
                 return Ok(result);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
             }
             catch (KeyNotFoundException ex)
             {
@@ -245,8 +260,12 @@ namespace saxafon.Controllers
 
             try
             {
-                var result = await reservationService.RejectReservationAsync(id, reviewerUserId, review?.reason);
+                var result = await reservationService.RejectReservationAsync(id, reviewerUserId, User.IsAdmin(), review?.reason);
                 return Ok(result);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
             }
             catch (KeyNotFoundException ex)
             {

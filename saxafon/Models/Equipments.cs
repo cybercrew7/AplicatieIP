@@ -9,8 +9,6 @@ namespace saxafon.Models
         public string type { get; set; } = null!;
         [MaxLength(100)]
         public string? equipment_model { get; set; }
-        [MaxLength(500)]
-        public string? description { get; set; }
         [MaxLength(50)]
         public string? serial_number { get; set; }
         [MaxLength(30)]

@@ -549,9 +549,9 @@
     }
 }
 .role-professor {
-    background-color: #EEF2FF;
-    color: #3730A3;
-    border: 1px solid #C7D2FE;
+    background-color: var(--bg-eef2ff);
+    color: var(--fg-3730a3);
+    border: 1px solid var(--bd-c7d2fe);
 }
 
 @media (max-width: 768px) {

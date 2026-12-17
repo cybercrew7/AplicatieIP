@@ -90,11 +90,18 @@ namespace saxafon.Migrations
                     b.Property<int?>("ParentId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("assigned_professor_id")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("created_at")
                         .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("deleted_at")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("description")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
 
                     b.Property<string>("image_url")
                         .HasMaxLength(500)
@@ -131,6 +138,8 @@ namespace saxafon.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ParentId");
+
+                    b.HasIndex("assigned_professor_id");
 
                     b.ToTable("Resources");
 
@@ -207,6 +216,13 @@ namespace saxafon.Migrations
                     b.Property<DateTime>("updated_at")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("booking_ban_reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateTime?>("booking_banned_until")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("user_name")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -226,10 +242,6 @@ namespace saxafon.Migrations
             modelBuilder.Entity("saxafon.Models.Equipments", b =>
                 {
                     b.HasBaseType("saxafon.Models.Resources");
-
-                    b.Property<string>("description")
-                        .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
 
                     b.Property<string>("equipment_model")
                         .HasMaxLength(100)
@@ -297,7 +309,67 @@ namespace saxafon.Migrations
                         .WithMany("Children")
                         .HasForeignKey("ParentId");
 
+                    b.HasOne("saxafon.Models.User", "assigned_professor")
+                        .WithMany()
+                        .HasForeignKey("assigned_professor_id")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Parent");
+
+                    b.Navigation("assigned_professor");
+                });
+
+            modelBuilder.Entity("saxafon.Models.ResourceBlock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ResourceId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("created_at")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("end_time")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateTime>("start_time")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("ResourceId", "start_time", "end_time");
+
+                    b.ToTable("ResourceBlocks");
+                });
+
+            modelBuilder.Entity("saxafon.Models.ResourceBlock", b =>
+                {
+                    b.HasOne("saxafon.Models.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("saxafon.Models.Resources", "Resource")
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Resource");
                 });
 
             modelBuilder.Entity("saxafon.Models.Resources", b =>

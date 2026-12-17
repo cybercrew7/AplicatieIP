@@ -54,8 +54,10 @@ namespace IPFront.Service
             return await response.Content.ReadFromJsonAsync<ResourcesMinimalDTO>();
         }
 
-
-
-
+        /// <summary>Returns blocked intervals affecting a resource (including blocks on its parent room).</summary>
+        public async Task<IEnumerable<ResourceBlockDTO>> GetResourceBlocksAsync(int resourceId)
+        {
+            return await httpClient.GetFromJsonAsync<IEnumerable<ResourceBlockDTO>>($"api/Resources/{resourceId}/blocks") ?? [];
+        }
     }
 }

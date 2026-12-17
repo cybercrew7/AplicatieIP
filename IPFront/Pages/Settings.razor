@@ -61,7 +61,7 @@
                     </div>
                     <div class="account-row">
                         <dt>Role</dt>
-                        <dd>@(profile.role == Role.ADMIN ? "Administrator" : "Member")</dd>
+                        <dd>@FormatRole(profile.role)</dd>
                     </div>
                 </dl>
                 <div class="panel-footer">
@@ -306,6 +306,7 @@
         {
             profile = result.Value;
             InitializeSettingsForm(result.Value);
+            await ThemeService.ApplyAsync(result.Value.theme);
         }
         else
         {
@@ -385,6 +386,13 @@
             isChangingPassword = false;
         }
     }
+
+    private static string FormatRole(Role role) => role switch
+    {
+        Role.ADMIN => "Administrator",
+        Role.PROFESSOR => "Professor",
+        _ => "Student"
+    };
 
     private static PasswordStrength EvaluateStrength(string? password)
     {

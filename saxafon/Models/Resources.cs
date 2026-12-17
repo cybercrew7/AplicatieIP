@@ -24,6 +24,12 @@ namespace saxafon.Models
         [MaxLength(500)]
         public string? image_url { get; set; }
 
+        [MaxLength(500)]
+        public string? description { get; set; }
+
+        public int? assigned_professor_id { get; set; }
+        public User? assigned_professor { get; set; }
+
         public int max_concurrent_bookings { get; set; } = 1;
         public int? min_booking_minutes { get; set; }
         public int? max_booking_minutes { get; set; }

@@ -172,6 +172,7 @@
     padding: 0 12px 0 34px;
     border: 1px solid var(--bd-d1d5db);
     border-radius: 6px;
+    background-color: var(--bg-ffffff);
     font-size: 13px;
     color: var(--fg-111827);
     width: 210px;

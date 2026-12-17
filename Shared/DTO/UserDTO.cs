@@ -80,7 +80,9 @@ namespace Shared.DTO
         Theme theme,
         DateTime created_at,
         DateTime updated_at,
-        DateTime last_time_active_at
+        DateTime last_time_active_at,
+        DateTime? booking_banned_until = null,
+        string? booking_ban_reason = null
     );
 
     public class UpdateUserProfileDTO
