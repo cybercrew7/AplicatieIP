@@ -1,42 +1,130 @@
 ﻿@* Side Navigation Component *@
+@implements IDisposable
+@inject CurrentUserService CurrentUserService
+@inject ReservationApiClient ReservationApi
+@inject ApprovalNotificationService ApprovalNotifier
 
-<aside class="sidebar">
+@if (IsOpen)
+{
+    <div class="sidebar-backdrop" @onclick="CloseAsync" aria-hidden="true"></div>
+}
+
+<aside class="sidebar @(IsOpen ? "open" : "")" aria-label="Main navigation">
     <div class="sidebar-header">
-        <div class="logo-box">
-            <img src="images/logo-unilab.svg" alt="UniLab Logo" class="logo-img" />
+        <div class="brand-group">
+            <div class="logo-box">
+                <img src="images/logo-unilab.svg" alt="UniLab Logo" class="logo-img" />
+            </div>
+            <div class="logo-text">
+                <span class="brand-name">UniLab</span>
+                <span class="brand-sub">RESOURCE MANAGEMENT</span>
+            </div>
         </div>
-        <div class="logo-text">
-            <span class="brand-name">UniLab</span>
-            <span class="brand-sub">RESOURCE MANAGEMENT</span>
-        </div>
+
+        <button type="button" class="sidebar-close-btn" aria-label="Close menu" @onclick="CloseAsync">
+            &times;
+        </button>
     </div>
 
     <div class="sidebar-section">
         <span class="section-label">WORKSPACE</span>
         <nav class="nav-menu">
-            <NavLink href="/catalog" class="nav-item">
+            <NavLink href="/catalog" class="nav-item" @onclick="CloseAsync">
                 <img src="images/icon-catalog.svg" alt="" class="nav-icon" />
                 <span>Equipment Catalog</span>
             </NavLink>
 
-            <NavLink href="/my-reservations" class="nav-item">
+            <NavLink href="/my-reservations" class="nav-item" @onclick="CloseAsync">
                 <img src="images/icon-calendar.svg" alt="" class="nav-icon" />
                 <span>My Reservations</span>
             </NavLink>
 
-            <NavLink href="/profile" class="nav-item">
+            <NavLink href="/profile" class="nav-item" @onclick="CloseAsync">
                 <img src="images/icon-profile.svg" alt="" class="nav-icon" />
                 <span>Profile</span>
             </NavLink>
 
-            <NavLink href="/settings" class="nav-item">
+            <NavLink href="/settings" class="nav-item" @onclick="CloseAsync">
                 <img src="images/icon-settings.svg" alt="" class="nav-icon" />
                 <span>Settings</span>
             </NavLink>
+
+            <AuthorizeView Roles="ADMIN">
+                <NavLink href="/admin" class="nav-item">
+                    <img src="images/icon-settings.svg" alt="" class="nav-icon" />
+                    <span>Admin Panel</span>
+                </NavLink>
+            </AuthorizeView>
         </nav>
+
+        <AuthorizeView Roles="PROFESSOR,ADMIN">
+            <div class="nav-group-spaced">
+                <span class="section-label">PROFESSOR</span>
+                <nav class="nav-menu">
+                    <NavLink href="/professor/approvals" class="nav-item" @onclick="CloseAsync">
+                        <img src="images/icon-check.svg" alt="" class="nav-icon" />
+                        <span>Approval Requests</span>
+                        @if (pendingApprovalCount > 0)
+                        {
+                            <span class="nav-badge">@pendingApprovalCount</span>
+                        }
+                    </NavLink>
+                </nav>
+            </div>
+        </AuthorizeView>
     </div>
 
     <div class="sidebar-footer">
         <div class="campus-label">Engineering &amp; Technology Campus</div>
     </div>
 </aside>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private int pendingApprovalCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        CurrentUserService.OnChange += HandleStateChanged;
+        ApprovalNotifier.OnChanged += HandleStateChanged;
+        await RefreshPendingCountAsync();
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshPendingCountAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task RefreshPendingCountAsync()
+    {
+        var user = CurrentUserService.CurrentUser ?? await CurrentUserService.GetCurrentUserAsync();
+        if (user is null || (user.role != Role.PROFESSOR && user.role != Role.ADMIN))
+        {
+            pendingApprovalCount = 0;
+            return;
+        }
+
+        try
+        {
+            pendingApprovalCount = await ReservationApi.GetPendingApprovalCountAsync();
+        }
+        catch
+        {
+            // Keep existing badge count on transient errors
+        }
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    public void Dispose()
+    {
+        CurrentUserService.OnChange -= HandleStateChanged;
+        ApprovalNotifier.OnChanged -= HandleStateChanged;
+    }
+}

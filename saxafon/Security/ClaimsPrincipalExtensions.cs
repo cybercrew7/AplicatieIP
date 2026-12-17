@@ -19,6 +19,14 @@ namespace saxafon.Security
         public static bool IsAdmin(this ClaimsPrincipal user)
             => user.IsInRole(nameof(Role.ADMIN));
 
+        /// <summary>Returns <see langword="true"/> if the caller holds the <see cref="Role.PROFESSOR"/> role.</summary>
+        public static bool IsProfessor(this ClaimsPrincipal user)
+            => user.IsInRole(nameof(Role.PROFESSOR));
+
+        /// <summary>Returns <see langword="true"/> if the caller holds the <see cref="Role.PROFESSOR"/> or <see cref="Role.ADMIN"/> role.</summary>
+        public static bool IsProfessorOrAdmin(this ClaimsPrincipal user)
+            => user.IsProfessor() || user.IsAdmin();
+
         /// <summary>Returns <see langword="true"/> if the authenticated user's ID matches <paramref name="targetUserId"/>.</summary>
         public static bool IsOwner(this ClaimsPrincipal user, int targetUserId)
             => user.TryGetUserId(out var currentUserId) && currentUserId == targetUserId;

@@ -21,20 +21,23 @@ namespace saxafon.Controllers
 
         [Authorize(Roles = nameof(Role.ADMIN))]
         [HttpGet("getAll")]
-        public async Task<ActionResult<IEnumerable<ReservationFullDTO>>> getAllReservationApi() {
-            var result = await  reservationService.GetAllReservations();
+        public async Task<ActionResult<IEnumerable<ReservationFullDTO>>> getAllReservationApi()
+        {
+            var result = await reservationService.GetAllReservations();
             return Ok(result);
         }
 
         [HttpGet("{id:int}")]
-        public async Task<ActionResult<ReservationFullDTO>> getReservationByIdApi(int id) {
+        public async Task<ActionResult<ReservationFullDTO>> getReservationByIdApi(int id)
+        {
             if (!User.TryGetUserId(out _))
             {
                 return Unauthorized();
             }
 
             var result = await reservationService.GetReservationById(id);
-            if (result == null) {
+            if (result == null)
+            {
                 return NotFound();
             }
             if (!User.IsOwnerOrAdmin(result.userId))
@@ -53,7 +56,7 @@ namespace saxafon.Controllers
             }
 
             var result = await reservationService.GetReservationByResourceId(resourceId);
-            if (User.IsAdmin())
+            if (User.IsProfessorOrAdmin())
             {
                 return Ok(result);
             }
@@ -114,7 +117,8 @@ namespace saxafon.Controllers
         }
 
         [HttpPost("cancel")]
-        public async Task<ActionResult<ReservationCancelResponseDTO>> CancelReservationApi(ReservationCancelDTO reservation) { 
+        public async Task<ActionResult<ReservationCancelResponseDTO>> CancelReservationApi(ReservationCancelDTO reservation)
+        {
             if (!User.TryGetUserId(out var currentUserId))
             {
                 return Unauthorized();
@@ -139,6 +143,10 @@ namespace saxafon.Controllers
             {
                 return NotFound(ex.Message);
             }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
+            }
         }
 
         [HttpGet("thisWeek")]
@@ -147,10 +155,11 @@ namespace saxafon.Controllers
             var result = await reservationService.ShowCurrentWeekReservations(resourceId);
             return Ok(result);
         }
-        
+
 
         [HttpPost("create")]
-        public async Task<ActionResult<ReservationFullDTO>> CreateReservationApi(ReservationCreateDTO reservation) {
+        public async Task<ActionResult<ReservationFullDTO>> CreateReservationApi(ReservationCreateDTO reservation)
+        {
             if (!User.TryGetUserId(out var currentUserId))
             {
                 return Unauthorized();
@@ -174,6 +183,74 @@ namespace saxafon.Controllers
             catch (ArgumentException ex)
             {
                 return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Professor / Admin approval endpoints
+        // ------------------------------------------------------------------
+
+        [Authorize(Roles = nameof(Role.PROFESSOR) + "," + nameof(Role.ADMIN))]
+        [HttpGet("approvals")]
+        public async Task<ActionResult<IEnumerable<ReservationApprovalItemDTO>>> GetApprovalQueueApi([FromQuery] ReservationStatus? status = null)
+        {
+            var result = await reservationService.GetApprovalQueueAsync(status);
+            return Ok(result);
+        }
+
+        [Authorize(Roles = nameof(Role.PROFESSOR) + "," + nameof(Role.ADMIN))]
+        [HttpGet("approvals/pending-count")]
+        public async Task<ActionResult<int>> GetPendingApprovalCountApi()
+        {
+            var count = await reservationService.GetPendingApprovalCountAsync();
+            return Ok(count);
+        }
+
+        [Authorize(Roles = nameof(Role.PROFESSOR) + "," + nameof(Role.ADMIN))]
+        [HttpPost("{id:int}/approve")]
+        public async Task<ActionResult<ReservationApprovalItemDTO>> ApproveReservationApi(int id, [FromBody] ReservationReviewRequestDTO? review = null)
+        {
+            if (!User.TryGetUserId(out var reviewerUserId))
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                var result = await reservationService.ApproveReservationAsync(id, reviewerUserId, review?.reason);
+                return Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
+            }
+        }
+
+        [Authorize(Roles = nameof(Role.PROFESSOR) + "," + nameof(Role.ADMIN))]
+        [HttpPost("{id:int}/reject")]
+        public async Task<ActionResult<ReservationApprovalItemDTO>> RejectReservationApi(int id, [FromBody] ReservationReviewRequestDTO? review = null)
+        {
+            if (!User.TryGetUserId(out var reviewerUserId))
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                var result = await reservationService.RejectReservationAsync(id, reviewerUserId, review?.reason);
+                return Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
             }
             catch (InvalidOperationException ex)
             {

@@ -16,7 +16,7 @@ namespace saxafon.Controllers
     public class UserController : ControllerBase
     {
 
-        private readonly IUserService userService; 
+        private readonly IUserService userService;
         public UserController(IUserService _userService)
         {
             userService = _userService;
@@ -25,14 +25,34 @@ namespace saxafon.Controllers
 
         [Authorize(Roles = nameof(Role.ADMIN))]
         [HttpGet("getUser")]
-        public  async Task<ActionResult<IEnumerable<UserMinDTO>>> getUsers()
+        public async Task<ActionResult<IEnumerable<UserMinDTO>>> getUsers()
         {
-            return  Ok( await userService.GetAllUsers());
+            return Ok(await userService.GetAllUsers());
 
         }
 
+        /// <summary>Admin: promote a user to ADMIN or demote to USER. The new role applies at the user's next sign-in.</summary>
+        /// <response code="200">The updated user.</response>
+        /// <response code="400">An admin tried to change their own role, or the role is unknown.</response>
+        /// <response code="404">No active user with this id.</response>
+        [Authorize(Roles = nameof(Role.ADMIN))]
+        [HttpPut("{id:int}/role")]
+        [ProducesResponseType(typeof(UserMinDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<UserMinDTO>> SetUserRoleApi(int id, UserRoleUpdateDTO update)
+        {
+            if (!User.TryGetUserId(out var adminId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await userService.SetRole(adminId, id, update.role);
+            return result.IsSuccess ? Ok(result.Value) : MapFailure(result);
+        }
+
         [HttpGet("getUserId/{id}")]
-        public async Task<ActionResult<UserMinDTO>> getUserById( int id)
+        public async Task<ActionResult<UserMinDTO>> getUserById(int id)
         {
             if (!User.TryGetUserId(out _))
             {
@@ -55,18 +75,25 @@ namespace saxafon.Controllers
         [HttpPost("register")]
         public async Task<ActionResult<UserResponseAuthDTO>> createUser(UserRegisterDTO userRegisterDTO)
         {
-            var authResponse = await userService.CreateUser(userRegisterDTO);
-            return CreatedAtAction(nameof(getUserById), new { id = authResponse.id }, authResponse);
+            try
+            {
+                var authResponse = await userService.CreateUser(userRegisterDTO);
+                return CreatedAtAction(nameof(getUserById), new { id = authResponse.id }, authResponse);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { message = ex.Message });
+            }
         }
 
         [AllowAnonymous]
         [HttpPost("login")]
-        public async Task<ActionResult<UserResponseAuthDTO>> loginUser( UserLoginDTO userLogin)
+        public async Task<ActionResult<UserResponseAuthDTO>> loginUser(UserLoginDTO userLogin)
         {
             var user = await userService.LoginUser(userLogin);
             if (user == null)
             {
-                return Unauthorized(new { meesage =  "Invalid credentials" });
+                return Unauthorized(new { message = "Invalid credentials" });
             }
             return Ok(user);
         }

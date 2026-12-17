@@ -11,7 +11,8 @@ namespace saxafon.Services
 {
 
 
-    public interface IUserService {
+    public interface IUserService
+    {
         Task<IEnumerable<UserMinDTO>> GetAllUsers();
         Task<UserMinDTO> GetUserById(int id);
         Task<UserResponseAuthDTO> CreateUser(UserRegisterDTO userRegisterDTO);
@@ -28,6 +29,9 @@ namespace saxafon.Services
 
         /// <summary>Verifies the current password, then stores a hash of the new one.</summary>
         Task<UserOperationResult<bool>> ChangePassword(int userId, ChangePasswordDTO dto);
+
+        /// <summary>Admin: changes another user's role. An admin cannot change their own role.</summary>
+        Task<UserOperationResult<UserMinDTO>> SetRole(int adminUserId, int userId, Shared.Role role);
     }
     public class UserService : IUserService
     {
@@ -54,13 +58,15 @@ namespace saxafon.Services
         private static readonly Func<User, UserProfileDTO> ToProfile = ToProfileExpression.Compile();
 
 
-        public UserService(AppDbContext _context, IPasswordHasher<User> _passwordHasher, IJwtTokenService _jwtTokenService) {
+        public UserService(AppDbContext _context, IPasswordHasher<User> _passwordHasher, IJwtTokenService _jwtTokenService)
+        {
             context = _context;
             passwordHasher = _passwordHasher;
             jwtTokenService = _jwtTokenService;
         }
 
-        public async Task<IEnumerable<UserMinDTO>> GetAllUsers() {
+        public async Task<IEnumerable<UserMinDTO>> GetAllUsers()
+        {
             return await context.Users.Where(u => u.deleted_at == null).Select(usr => new UserMinDTO(
                 usr.Id,
                 usr.first_name,
@@ -71,7 +77,8 @@ namespace saxafon.Services
             )).ToListAsync();
         }
 
-        public async Task<UserMinDTO> GetUserById(int id) {
+        public async Task<UserMinDTO> GetUserById(int id)
+        {
             return await context.Users.Where(u => u.Id == id && u.deleted_at == null).Select(usr => new UserMinDTO(
                 usr.Id,
                 usr.first_name,
@@ -87,13 +94,25 @@ namespace saxafon.Services
 
         public async Task<UserResponseAuthDTO> CreateUser(UserRegisterDTO userRegisterDTO)
         {
+            var normalizedEmail = userRegisterDTO.email.Trim();
+            var normalizedUserName = userRegisterDTO.user_name.Trim();
+            var emailLower = normalizedEmail.ToLowerInvariant();
+            var userNameLower = normalizedUserName.ToLowerInvariant();
+
+            var exists = await context.Users.AnyAsync(u =>
+                u.email.ToLower() == emailLower || u.user_name.ToLower() == userNameLower);
+            if (exists)
+            {
+                throw new InvalidOperationException("An account with this email or username already exists.");
+            }
+
             var user = new User
             {
-                first_name = userRegisterDTO.first_name,
-                last_name = userRegisterDTO.last_name,
-                email = userRegisterDTO.email,
-                user_name = userRegisterDTO.user_name,
-                phone_number = userRegisterDTO.phone_number,
+                first_name = userRegisterDTO.first_name.Trim(),
+                last_name = userRegisterDTO.last_name.Trim(),
+                email = normalizedEmail,
+                user_name = normalizedUserName,
+                phone_number = string.IsNullOrWhiteSpace(userRegisterDTO.phone_number) ? null : userRegisterDTO.phone_number.Trim(),
                 created_at = DateTime.UtcNow,
                 updated_at = DateTime.UtcNow,
                 last_time_active_at = DateTime.UtcNow,
@@ -125,8 +144,9 @@ namespace saxafon.Services
 
         public async Task<UserResponseAuthDTO?> LoginUser(UserLoginDTO userLoginDTO)
         {
-            var user = await context.Users.Where(u => ((u.user_name == userLoginDTO.email_or_username)
-            || (u.email == userLoginDTO.email_or_username) )
+            var identifier = userLoginDTO.email_or_username.Trim();
+            var user = await context.Users.Where(u => ((u.user_name == identifier)
+            || (u.email == identifier))
             && u.deleted_at == null).FirstOrDefaultAsync();
             if (user == null)
             {
@@ -142,8 +162,10 @@ namespace saxafon.Services
             {
                 // Transparently upgrade legacy plaintext / outdated hashes on successful login.
                 user.passwordHash = passwordHasher.HashPassword(user, userLoginDTO.password);
-                await context.SaveChangesAsync();
             }
+
+            user.last_time_active_at = DateTime.UtcNow;
+            await context.SaveChangesAsync();
 
             var (token, expiresAt) = jwtTokenService.GenerateToken(user);
             var userMin = new UserMinDTO(

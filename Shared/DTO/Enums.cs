@@ -18,6 +18,7 @@ namespace Shared
     {
         // for Users
         USER,
+        PROFESSOR,
         ADMIN
 
     }
