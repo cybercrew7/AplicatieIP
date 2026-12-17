@@ -548,3 +548,14 @@
         animation-duration: 0s;
     }
 }
+.role-professor {
+    background-color: #EEF2FF;
+    color: #3730A3;
+    border: 1px solid #C7D2FE;
+}
+
+@media (max-width: 768px) {
+    .content-area {
+        padding: 4px 0 28px 0;
+    }
+}

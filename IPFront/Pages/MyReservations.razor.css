@@ -260,3 +260,71 @@
     font-size: 12.5px;
     color: #6B7280;
 }
+@media (max-width: 900px) {
+    .content-area {
+        padding: 4px 0 28px 0;
+    }
+
+    .page-header-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .page-header-actions {
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 768px) {
+    .page-title {
+        font-size: 22px;
+    }
+
+    .tabs-bar {
+        padding: 0 14px;
+        gap: 16px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .tab-btn {
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .table-toolbar {
+        padding: 16px 14px;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .toolbar-controls {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .search-box,
+    .search-box input,
+    .select-wrapper,
+    .select-wrapper select {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .table-footer {
+        padding: 12px 14px;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .info-banner {
+        padding: 14px 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .btn-primary-dark {
+        width: 100%;
+    }
+}

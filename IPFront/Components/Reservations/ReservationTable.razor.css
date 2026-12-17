@@ -97,3 +97,69 @@
 .no-actions {
     color: #9CA3AF;
 }
+@media (max-width: 768px) {
+    .reservations-table thead {
+        display: none;
+    }
+
+    .reservations-table,
+    .reservations-table tbody,
+    .reservations-table tr,
+    .reservations-table td {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+        .reservations-table tr {
+            padding: 14px;
+            border-bottom: 6px solid #F1F5F9;
+        }
+
+        .reservations-table td {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 6px 0;
+            border-bottom: 1px solid #F8FAFC;
+            white-space: normal;
+        }
+
+            .reservations-table td:last-child {
+                border-bottom: none;
+                padding-top: 10px;
+            }
+
+            .reservations-table td.empty-cell {
+                display: block;
+                text-align: center;
+            }
+
+                .reservations-table td.empty-cell::before {
+                    display: none;
+                }
+
+            .reservations-table td::before {
+                content: attr(data-label);
+                font-size: 11.5px;
+                font-weight: 600;
+                color: #6B7280;
+                text-transform: uppercase;
+                letter-spacing: 0.03em;
+                flex-shrink: 0;
+                padding-top: 2px;
+            }
+
+    .cell-value {
+        text-align: right;
+        min-width: 0;
+    }
+
+    .action-link {
+        padding: 6px 12px;
+        border: 1px solid #D1D5DB;
+        border-radius: 6px;
+        background-color: #FFFFFF;
+    }
+}
