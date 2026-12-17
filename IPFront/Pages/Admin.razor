@@ -1,0 +1,277 @@
+@page "/admin"
+@attribute [Authorize(Roles = nameof(Role.ADMIN))]
+@inject AdminApiClient AdminApi
+@inject CurrentUserService CurrentUserService
+
+<PageTitle>Admin - UniLab</PageTitle>
+
+<FeedbackToast Toast="toast" OnDismiss="() => toast = null" />
+
+<div class="content-area">
+    <div class="breadcrumbs">Administration &nbsp;/&nbsp; Admin panel</div>
+
+    <div class="page-header-row">
+        <div>
+            <h1 class="page-title">Admin Panel</h1>
+            <p class="page-subtitle">Review bookings, manage resources and user roles.</p>
+        </div>
+        <button type="button" class="btn-secondary" disabled="@isLoading" @onclick="LoadAsync">Refresh</button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert-error">@errorMessage</div>
+    }
+
+    <section class="table-card">
+        <div class="tabs-bar">
+            <button type="button" class="tab-btn @(activeTab == Tab.Pending ? "active" : "")" @onclick="() => activeTab = Tab.Pending">
+                Pending bookings <span class="tab-badge">@PendingReservations.Count</span>
+            </button>
+            <button type="button" class="tab-btn @(activeTab == Tab.Resources ? "active" : "")" @onclick="() => activeTab = Tab.Resources">
+                Resources <span class="tab-badge">@resources.Count</span>
+            </button>
+            <button type="button" class="tab-btn @(activeTab == Tab.Users ? "active" : "")" @onclick="() => activeTab = Tab.Users">
+                Users <span class="tab-badge">@users.Count</span>
+            </button>
+        </div>
+
+        @if (isLoading)
+        {
+            <p class="empty-state">Loading…</p>
+        }
+        else if (activeTab == Tab.Pending)
+        {
+            @if (PendingReservations.Count == 0)
+            {
+                <p class="empty-state">No bookings are waiting for approval.</p>
+            }
+            else
+            {
+                <table class="admin-table">
+                    <thead>
+                        <tr><th>Resource</th><th>User</th><th>When</th><th>Purpose</th><th class="actions-col">Decision</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in PendingReservations)
+                        {
+                            <tr>
+                                <td>@ResourceName(r.resourceId)</td>
+                                <td>@UserName(r.userId)</td>
+                                <td>@r.start_time.ToString("ddd, dd MMM · HH:mm") – @r.end_time.ToString("HH:mm")</td>
+                                <td>@(string.IsNullOrWhiteSpace(r.purpose) ? "—" : r.purpose)</td>
+                                <td class="actions-col">
+                                    @if (rejectingId == r.id)
+                                    {
+                                        <div class="reject-box">
+                                            <input type="text" maxlength="500" placeholder="Reason (required)" @bind="rejectReason" @bind:event="oninput" />
+                                            <button type="button" class="btn-danger" disabled="@(busyId == r.id || string.IsNullOrWhiteSpace(rejectReason))" @onclick="() => RejectAsync(r.id)">Reject</button>
+                                            <button type="button" class="btn-secondary" @onclick="CancelReject">Cancel</button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn-primary-dark" disabled="@(busyId == r.id)" @onclick="() => ApproveAsync(r.id)">Approve</button>
+                                        <button type="button" class="btn-secondary" disabled="@(busyId == r.id)" @onclick="() => StartReject(r.id)">Reject…</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        }
+        else if (activeTab == Tab.Resources)
+        {
+            <table class="admin-table">
+                <thead>
+                    <tr><th>Name</th><th>Type</th><th>Approval</th><th>Status</th><th class="actions-col"></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var res in resources)
+                    {
+                        <tr>
+                            <td>@res.resource_name</td>
+                            <td>@(res.ParentId is null ? "Room" : res.type ?? "Equipment")</td>
+                            <td>@(res.is_approval_needed ? "Required" : "Automatic")</td>
+                            <td><span class="pill @(res.status == Status.ACTIVE ? "pill-ok" : "pill-off")">@res.status</span></td>
+                            <td class="actions-col">
+                                <button type="button" class="btn-secondary" disabled="@(busyId == res.Id)" @onclick="() => ToggleResourceAsync(res)">
+                                    @(res.status == Status.ACTIVE ? "Deactivate" : "Activate")
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <table class="admin-table">
+                <thead>
+                    <tr><th>Name</th><th>Email</th><th>Role</th><th class="actions-col"></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in users)
+                    {
+                        <tr>
+                            <td>@u.first_name @u.last_name</td>
+                            <td>@u.email</td>
+                            <td><span class="pill @(u.role == Role.ADMIN ? "pill-admin" : "")">@u.role</span></td>
+                            <td class="actions-col">
+                                @if (u.Id != CurrentUserService.UserId)
+                                {
+                                    <button type="button" class="btn-secondary" disabled="@(busyId == u.Id)" @onclick="() => ToggleRoleAsync(u)">
+                                        @(u.role == Role.ADMIN ? "Make user" : "Make admin")
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+</div>
+
+@code {
+    private enum Tab { Pending, Resources, Users }
+
+    private Tab activeTab = Tab.Pending;
+    private bool isLoading = true;
+    private string? errorMessage;
+    private ToastMessage? toast;
+    private int? busyId;
+    private int? rejectingId;
+    private string rejectReason = string.Empty;
+
+    private List<ReservationFullDTO> reservations = new();
+    private List<ResourcesFullDTO> resources = new();
+    private List<UserMinDTO> users = new();
+
+    private List<ReservationFullDTO> PendingReservations => reservations
+        .Where(r => r.status_rezervare == ReservationStatus.PENDING)
+        .OrderBy(r => r.start_time)
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CurrentUserService.GetCurrentUserAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        var reservationsTask = AdminApi.GetAllReservationsAsync();
+        var resourcesTask = AdminApi.GetAllResourcesAsync();
+        var usersTask = AdminApi.GetUsersAsync();
+        await Task.WhenAll(reservationsTask, resourcesTask, usersTask);
+
+        reservations = reservationsTask.Result.Value ?? new();
+        resources = resourcesTask.Result.Value?.OrderBy(r => r.resource_name).ToList() ?? new();
+        users = usersTask.Result.Value?.OrderBy(u => u.last_name).ThenBy(u => u.first_name).ToList() ?? new();
+
+        var failed = new[] { (ApiResult)reservationsTask.Result, resourcesTask.Result, usersTask.Result }
+            .FirstOrDefault(r => !r.IsSuccess);
+        errorMessage = failed?.ErrorMessage is { } msg ? $"Some data could not be loaded: {msg}" : null;
+        isLoading = false;
+    }
+
+    private async Task ApproveAsync(int id)
+    {
+        busyId = id;
+        var result = await AdminApi.ApproveReservationAsync(id);
+        busyId = null;
+        if (ReplaceReservation(result, "Booking approved"))
+        {
+            CancelReject();
+        }
+    }
+
+    private void StartReject(int id)
+    {
+        rejectingId = id;
+        rejectReason = string.Empty;
+    }
+
+    private void CancelReject()
+    {
+        rejectingId = null;
+        rejectReason = string.Empty;
+    }
+
+    private async Task RejectAsync(int id)
+    {
+        busyId = id;
+        var result = await AdminApi.RejectReservationAsync(id, rejectReason.Trim());
+        busyId = null;
+        if (ReplaceReservation(result, "Booking rejected"))
+        {
+            CancelReject();
+        }
+    }
+
+    private bool ReplaceReservation(ApiResult<ReservationFullDTO> result, string successTitle)
+    {
+        if (!result.IsSuccess || result.Value is null)
+        {
+            toast = ToastMessage.Error("Action failed", result.ErrorMessage);
+            return false;
+        }
+
+        var index = reservations.FindIndex(r => r.id == result.Value.id);
+        if (index >= 0)
+        {
+            reservations[index] = result.Value;
+        }
+        toast = ToastMessage.Success(successTitle);
+        return true;
+    }
+
+    private async Task ToggleResourceAsync(ResourcesFullDTO res)
+    {
+        busyId = res.Id;
+        var result = await AdminApi.SetResourceStatusAsync(res.Id, res.status == Status.ACTIVE ? Status.INACTIVE : Status.ACTIVE);
+        busyId = null;
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            toast = ToastMessage.Error("Could not update resource", result.ErrorMessage);
+            return;
+        }
+
+        var index = resources.FindIndex(r => r.Id == res.Id);
+        if (index >= 0)
+        {
+            resources[index] = result.Value;
+        }
+        toast = ToastMessage.Success("Resource updated", $"{result.Value.resource_name} is now {result.Value.status}.");
+    }
+
+    private async Task ToggleRoleAsync(UserMinDTO user)
+    {
+        busyId = user.Id;
+        var result = await AdminApi.SetUserRoleAsync(user.Id, user.role == Role.ADMIN ? Role.USER : Role.ADMIN);
+        busyId = null;
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            toast = ToastMessage.Error("Could not change role", result.ErrorMessage);
+            return;
+        }
+
+        var index = users.FindIndex(u => u.Id == user.Id);
+        if (index >= 0)
+        {
+            users[index] = result.Value;
+        }
+        toast = ToastMessage.Success("Role updated", $"{result.Value.first_name} is now {result.Value.role}. It applies at their next sign-in.");
+    }
+
+    private string ResourceName(int id) => resources.FirstOrDefault(r => r.Id == id)?.resource_name ?? $"#{id}";
+
+    private string UserName(int id) => users.FirstOrDefault(u => u.Id == id) is { } u ? $"{u.first_name} {u.last_name}" : $"#{id}";
+}

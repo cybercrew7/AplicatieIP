@@ -14,6 +14,9 @@ namespace saxafon.Services
         Task<ResourcesFullDTO?> GetResourcesById(int id);
         Task<ResourcesMinimalDTO> CreateRoom(ResourcesRoomCreateDTO roomCreateDTO);
         Task<ResourcesMinimalDTO> CreateEquipment(ResourcesEquipmentCreateDTO createEquipment);
+
+        /// <summary>Activates/deactivates a resource; null when it does not exist.</summary>
+        Task<ResourcesFullDTO?> SetStatus(int id, Shared.Status status);
     }
     public class ResourcesService : IResourcesService
     {
@@ -142,6 +145,23 @@ namespace saxafon.Services
             context.Resources.Add(equipment);
             await context.SaveChangesAsync();
             return MapToMinimalDTO(equipment);
+        }
+
+        public async Task<ResourcesFullDTO?> SetStatus(int id, Shared.Status status)
+        {
+            var resource = await context.Resources.FirstOrDefaultAsync(r => r.Id == id && r.deleted_at == null);
+            if (resource is null)
+            {
+                return null;
+            }
+
+            if (resource.status != status)
+            {
+                resource.status = status;
+                resource.updated_at = DateTime.UtcNow;
+                await context.SaveChangesAsync();
+            }
+            return MapToFullDTO(resource);
         }
 
     }

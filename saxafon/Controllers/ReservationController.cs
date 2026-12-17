@@ -181,5 +181,42 @@ namespace saxafon.Controllers
             }
         }
 
+        /// <summary>Admin: approve a PENDING reservation (status becomes CONFIRMED).</summary>
+        [Authorize(Roles = nameof(Role.ADMIN))]
+        [HttpPost("{id:int}/approve")]
+        public Task<ActionResult<ReservationFullDTO>> ApproveReservationApi(int id, ReservationReviewDTO? review)
+            => ReviewAsync(id, approve: true, review?.reason);
+
+        /// <summary>Admin: reject a PENDING reservation; a reason is required.</summary>
+        [Authorize(Roles = nameof(Role.ADMIN))]
+        [HttpPost("{id:int}/reject")]
+        public Task<ActionResult<ReservationFullDTO>> RejectReservationApi(int id, ReservationReviewDTO review)
+            => ReviewAsync(id, approve: false, review.reason);
+
+        private async Task<ActionResult<ReservationFullDTO>> ReviewAsync(int id, bool approve, string? reason)
+        {
+            if (!User.TryGetUserId(out var adminId))
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                return Ok(await reservationService.ReviewReservation(id, adminId, approve, reason));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
+            }
+        }
+
     }
 }

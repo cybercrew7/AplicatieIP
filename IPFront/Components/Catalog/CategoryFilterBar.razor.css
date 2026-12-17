@@ -7,7 +7,7 @@
 
 .filter-label {
     font-size: 0.85rem;
-    color: #71717a;
+    color: var(--fg-71717a);
 }
 
 .filter-chips {
@@ -19,25 +19,25 @@
 
 .filter-chip {
     padding: 0.45rem 0.95rem;
-    border: 1px solid #e4e4e7;
+    border: 1px solid var(--bd-e4e4e7);
     border-radius: 999px;
-    background: #ffffff;
+    background: var(--bg-ffffff);
     font-size: 0.85rem;
-    color: #52525b;
+    color: var(--fg-52525b);
     cursor: pointer;
 }
 
     .filter-chip.active {
-        background-color: #18181b;
-        border-color: #18181b;
-        color: #ffffff;
+        background-color: var(--bg-18181b);
+        border-color: var(--bd-18181b);
+        color: var(--fg-ffffff);
     }
 
 .filter-clear {
     background: none;
     border: none;
     font-size: 0.82rem;
-    color: #71717a;
+    color: var(--fg-71717a);
     cursor: pointer;
     text-decoration: underline;
     padding: 0.25rem 0.4rem;

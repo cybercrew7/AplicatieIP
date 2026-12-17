@@ -34,5 +34,11 @@ builder.Services.AddHttpClient<ReservationApiClient>(client =>
     client.BaseAddress = new Uri(apiBaseUrl);
 }).AddHttpMessageHandler<AuthMessageHandler>();
 
+builder.Services.AddHttpClient<AdminApiClient>(client =>
+{
+    client.BaseAddress = new Uri(apiBaseUrl);
+}).AddHttpMessageHandler<AuthMessageHandler>();
+
 builder.Services.AddScoped<CurrentUserService>();
+builder.Services.AddScoped<ThemeService>();
 await builder.Build().RunAsync();

@@ -1,15 +1,15 @@
 .resource-card {
     display: flex;
     flex-direction: column;
-    border: 1px solid #e4e4e7;
+    border: 1px solid var(--bd-e4e4e7);
     border-radius: 12px;
     overflow: hidden;
-    background: #ffffff;
+    background: var(--bg-ffffff);
 }
 
 .card-media {
     height: 150px;
-    background-color: #f4f4f5;
+    background-color: var(--bg-f4f4f5);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -24,7 +24,7 @@
 .image-placeholder {
     font-size: 0.75rem;
     letter-spacing: 0.05em;
-    color: #71717a;
+    color: var(--fg-71717a);
 }
 
 .card-body {
@@ -44,14 +44,14 @@
 
 .resource-category {
     font-size: 0.78rem;
-    color: #71717a;
+    color: var(--fg-71717a);
 }
 
 .resource-title {
     margin: 0.2rem 0 0 0;
     font-size: 1rem;
     font-weight: 600;
-    color: #18181b;
+    color: var(--fg-18181b);
 }
 
 .resource-id,
@@ -59,7 +59,7 @@
 .resource-note {
     margin: 0;
     font-size: 0.82rem;
-    color: #71717a;
+    color: var(--fg-71717a);
 }
 
 .btn-book {
@@ -67,15 +67,15 @@
     padding: 0.65rem;
     border: none;
     border-radius: 8px;
-    background-color: #27272a;
-    color: #ffffff;
+    background-color: var(--bg-27272a);
+    color: var(--fg-ffffff);
     font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
 }
 
     .btn-book:hover:not(:disabled) {
-        background-color: #18181b;
+        background-color: var(--bg-18181b);
     }
 
     .btn-book:disabled {

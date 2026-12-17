@@ -2,7 +2,7 @@
     display: flex;
     flex-direction: column;
     background-color: transparent;
-    color: #0F172A;
+    color: var(--fg-0f172a);
     min-height: calc(100vh - 64px);
 }
 
@@ -28,22 +28,22 @@
     margin: 0 0 0.35rem 0;
     font-size: 1.75rem;
     font-weight: 700;
-    color: #0F172A;
+    color: var(--fg-0f172a);
     letter-spacing: -0.02em;
 }
 
 .page-title-group p {
     margin: 0;
     font-size: 0.925rem;
-    color: #475569;
+    color: var(--fg-475569);
 }
 
 .btn-outline {
     padding: 0.6rem 1.15rem;
-    border: 1.5px solid #4F46E5;
+    border: 1.5px solid var(--bd-4f46e5);
     border-radius: 8px;
-    background: #FFFFFF;
-    color: #4F46E5;
+    background: var(--bg-ffffff);
+    color: var(--fg-4f46e5);
     font-weight: 600;
     font-size: 0.875rem;
     cursor: pointer;
@@ -53,8 +53,8 @@
 }
 
     .btn-outline:hover {
-        background-color: #4F46E5;
-        color: #FFFFFF;
+        background-color: var(--bg-4f46e5);
+        color: var(--fg-ffffff);
         box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
     }
 
@@ -64,8 +64,8 @@
     flex-wrap: wrap;
     gap: 1.25rem;
     padding: 1rem 1.25rem;
-    background-color: #FFFFFF;
-    border: 1px solid #CBD5E1;
+    background-color: var(--bg-ffffff);
+    border: 1px solid var(--bd-cbd5e1);
     border-radius: 12px;
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
 }
@@ -80,11 +80,11 @@
 .stat-value {
     font-size: 1.15rem;
     font-weight: 700;
-    color: #4F46E5;
+    color: var(--fg-4f46e5);
 }
 
 .stat-label {
-    color: #475569;
+    color: var(--fg-475569);
     font-weight: 500;
 }
 
@@ -92,14 +92,14 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background-color: #0D9488;
+    background-color: var(--bg-0d9488);
     box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
 }
 
 .vertical-divider {
     width: 1px;
     height: 20px;
-    background-color: #CBD5E1;
+    background-color: var(--bg-cbd5e1);
 }
 
 .search-wrapper {
@@ -111,15 +111,15 @@
     min-width: 220px;
     max-width: 400px;
     padding: 0.5rem 0.85rem;
-    border: 1px solid #CBD5E1;
+    border: 1px solid var(--bd-cbd5e1);
     border-radius: 8px;
-    background-color: #F8FAFC;
+    background-color: var(--bg-f8fafc);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
     .search-wrapper:focus-within {
-        border-color: #4F46E5;
-        background-color: #FFFFFF;
+        border-color: var(--bd-4f46e5);
+        background-color: var(--bg-ffffff);
         box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
     }
 
@@ -129,7 +129,7 @@
     background: transparent;
     width: 100%;
     font-size: 0.9rem;
-    color: #0F172A;
+    color: var(--fg-0f172a);
 }
 
 .input-icon {
@@ -154,12 +154,12 @@
         margin: 0;
         font-size: 1.1rem;
         font-weight: 700;
-        color: #0F172A;
+        color: var(--fg-0f172a);
     }
 
 .results-count {
     font-size: 0.85rem;
-    color: #475569;
+    color: var(--fg-475569);
     font-weight: 500;
 }
 
@@ -168,11 +168,11 @@
     align-items: center;
     gap: 0.5rem;
     font-size: 0.85rem;
-    color: #475569;
-    background-color: #FFFFFF;
+    color: var(--fg-475569);
+    background-color: var(--bg-ffffff);
     padding: 0.4rem 0.8rem;
     border-radius: 8px;
-    border: 1px solid #CBD5E1;
+    border: 1px solid var(--bd-cbd5e1);
 }
 
 .sort-select {
@@ -180,7 +180,7 @@
     outline: none;
     background: transparent;
     font-weight: 600;
-    color: #4F46E5;
+    color: var(--fg-4f46e5);
     cursor: pointer;
 }
 
@@ -193,14 +193,14 @@
 .state-message {
     padding: 2rem;
     text-align: center;
-    background-color: #FFFFFF;
+    background-color: var(--bg-ffffff);
     border-radius: 12px;
-    border: 1px solid #CBD5E1;
-    color: #475569;
+    border: 1px solid var(--bd-cbd5e1);
+    color: var(--fg-475569);
 }
 
     .state-message.error {
-        color: #DC2626;
-        border-color: #FECACA;
-        background-color: #FEF2F2;
+        color: var(--fg-dc2626);
+        border-color: var(--bd-fecaca);
+        background-color: var(--bg-fef2f2);
     }
