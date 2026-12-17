@@ -1,4 +1,5 @@
-﻿
+﻿using System.ComponentModel.DataAnnotations;
+
 namespace Shared.DTO
 {
 
@@ -22,7 +23,7 @@ namespace Shared.DTO
         int resourceId,
         DateTime start_time,
         DateTime end_time
-        
+
         );
 
     public record ReservationCancelDTO(
@@ -36,12 +37,12 @@ namespace Shared.DTO
         DateTime canceled_at
 
     );
-   
+
 
     public record ReservationCreateDTO(
         int resourceId,
         int userId,
-        string ? prupose,
+        string? prupose,
         DateTime start_time,
         DateTime end_time,
         int? expected_attendees
@@ -58,16 +59,39 @@ namespace Shared.DTO
     );
 
     public record ReservationTimeFrameDTO(
-        int id, 
+        int id,
         int resorceId,
         ReservationStatus ReservationStatus,
         DateTime start_time,
         DateTime end_time
     );
 
+    public record ReservationApprovalItemDTO(
+        int id,
+        int resourceId,
+        string resourceName,
+        string resourceCategory,
+        string resourceLocation,
+        bool requiresApproval,
+        int userId,
+        string studentName,
+        string studentEmail,
+        string? purpose,
+        ReservationStatus status_rezervare,
+        DateTime start_time,
+        DateTime end_time,
+        DateTime created_at,
+        int? expected_attendees,
+        int? approved_by_user_id,
+        string? approvedByName,
+        DateTime? reviewed_at,
+        string? rejection_or_cancel_reason
+    );
 
-   
-
-
+    public class ReservationReviewRequestDTO
+    {
+        [StringLength(300, ErrorMessage = "Reason cannot exceed 300 characters.")]
+        public string? reason { get; set; }
+    }
 
 }
