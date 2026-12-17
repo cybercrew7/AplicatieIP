@@ -15,7 +15,7 @@
         @if (dateUtilizator is not null)
         {
             <span class="user-name">@dateUtilizator.first_name @dateUtilizator.last_name</span>
-            <span class="user-role">@dateUtilizator.role.ToString()</span>
+            <span class="user-role">@FormatRole(dateUtilizator.role)</span>
         }
         else
         {
@@ -28,4 +28,11 @@
 @code {
     /// <summary>User shown in the header; null renders a guest placeholder.</summary>
     [Parameter] public UserMinDTO? dateUtilizator { get; set; }
+
+    private static string FormatRole(Role role) => role switch
+    {
+        Role.ADMIN => "Administrator",
+        Role.PROFESSOR => "Professor",
+        _ => "Student"
+    };
 }

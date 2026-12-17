@@ -74,7 +74,7 @@
 
                 <h2 class="overview-name">@profile.first_name @profile.last_name</h2>
                 <div class="overview-username">@@@profile.user_name</div>
-                <span class="role-badge @(profile.role == Role.ADMIN ? "role-admin" : "role-user")">@RoleLabel</span>
+                <span class="role-badge @RoleCss">@RoleLabel</span>
 
                 <dl class="detail-list">
                     <div class="detail-row">
@@ -214,7 +214,19 @@
         }
     }
 
-    private string RoleLabel => profile?.role == Role.ADMIN ? "Administrator" : "Member";
+    private string RoleLabel => profile?.role switch
+    {
+        Role.ADMIN => "Administrator",
+        Role.PROFESSOR => "Professor",
+        _ => "Student"
+    };
+
+    private string RoleCss => profile?.role switch
+    {
+        Role.ADMIN => "role-admin",
+        Role.PROFESSOR => "role-professor",
+        _ => "role-user"
+    };
 
     protected override Task OnInitializedAsync() => LoadProfileAsync();
 

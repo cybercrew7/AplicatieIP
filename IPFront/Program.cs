@@ -35,4 +35,5 @@ builder.Services.AddHttpClient<ReservationApiClient>(client =>
 }).AddHttpMessageHandler<AuthMessageHandler>();
 
 builder.Services.AddScoped<CurrentUserService>();
+builder.Services.AddScoped<ApprovalNotificationService>();
 await builder.Build().RunAsync();

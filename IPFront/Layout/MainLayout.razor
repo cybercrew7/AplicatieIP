@@ -4,10 +4,29 @@
 @inject NavigationManager Navigation
 
 <div class="unilab-shell">
-    <SideNav />
+    <SideNav IsOpen="isMobileNavOpen" OnClose="CloseMobileNav" />
 
     <div class="main-wrapper">
         <header class="top-header">
+            <div class="header-left">
+                <button type="button"
+                        class="mobile-menu-btn"
+                        aria-label="Open navigation menu"
+                        aria-expanded="@isMobileNavOpen"
+                        @onclick="ToggleMobileNav">
+                    <span class="hamburger-line"></span>
+                    <span class="hamburger-line"></span>
+                    <span class="hamburger-line"></span>
+                </button>
+
+                <a href="/catalog" class="mobile-brand" aria-label="UniLab Home">
+                    <span class="mobile-logo-box">
+                        <img src="images/logo-unilab.svg" alt="" class="mobile-logo-img" />
+                    </span>
+                    <span class="mobile-brand-name">UniLab</span>
+                </a>
+            </div>
+
             <div class="header-actions">
                 <UserAvatar dateUtilizator="currentUser" />
                 @if (currentUser is not null)
@@ -27,16 +46,32 @@
 
 @code {
     private UserMinDTO? currentUser;
+    private bool isMobileNavOpen;
 
     protected override async Task OnInitializedAsync()
     {
         // Subscribe before the first await so an update made while loading is not missed.
         CurrentUserService.OnChange += HandleCurrentUserChanged;
+        Navigation.LocationChanged += HandleLocationChanged;
         currentUser = await CurrentUserService.GetCurrentUserAsync();
+    }
+
+    private void ToggleMobileNav() => isMobileNavOpen = !isMobileNavOpen;
+
+    private void CloseMobileNav() => isMobileNavOpen = false;
+
+    private void HandleLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        if (isMobileNavOpen)
+        {
+            isMobileNavOpen = false;
+            _ = InvokeAsync(StateHasChanged);
+        }
     }
 
     private async Task HandleLogoutAsync()
     {
+        isMobileNavOpen = false;
         await CurrentUserService.LogoutAsync();
         Navigation.NavigateTo("/login", replace: true);
     }
@@ -50,5 +85,6 @@
     public void Dispose()
     {
         CurrentUserService.OnChange -= HandleCurrentUserChanged;
+        Navigation.LocationChanged -= HandleLocationChanged;
     }
 }

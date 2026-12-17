@@ -72,6 +72,17 @@
     color: #6B7280;
 }
 
+@media (max-width: 560px) {
+    .user-profile-pill {
+        padding: 4px;
+        margin-right: 0;
+    }
+
+    .user-info {
+        display: none;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .user-profile-pill,
     .avatar-circle {
