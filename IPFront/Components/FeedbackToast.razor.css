@@ -13,8 +13,8 @@
     align-items: flex-start;
     gap: 12px;
     padding: 14px 14px 14px 16px;
-    background-color: #FFFFFF;
-    border: 1px solid #E5E7EB;
+    background-color: var(--bg-ffffff);
+    border: 1px solid var(--bd-e5e7eb);
     border-left-width: 4px;
     border-radius: 10px;
     box-shadow: 0 10px 25px -8px rgba(17, 24, 39, 0.18), 0 2px 6px rgba(17, 24, 39, 0.06);
@@ -22,13 +22,13 @@
 }
 
 .ft-success {
-    border-left-color: #10B981;
+    border-left-color: var(--bd-10b981);
 }
 
 .ft-error {
-    border-left-color: #DC2626;
-    background-color: #FEF2F2;
-    border-color: #FECACA;
+    border-left-color: var(--bd-dc2626);
+    background-color: var(--bg-fef2f2);
+    border-color: var(--bd-fecaca);
 }
 
 .ft-icon {
@@ -39,11 +39,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background-color: #ECFDF5;
+    background-color: var(--bg-ecfdf5);
 }
 
 .ft-error .ft-icon {
-    background-color: #FEE2E2;
+    background-color: var(--bg-fee2e2);
 }
 
     .ft-icon img {
@@ -59,24 +59,24 @@
 .ft-title {
     font-size: 13.5px;
     font-weight: 600;
-    color: #111827;
+    color: var(--fg-111827);
     line-height: 1.4;
 }
 
 .ft-error .ft-title {
-    color: #991B1B;
+    color: var(--fg-991b1b);
 }
 
 .ft-message {
     margin-top: 2px;
     font-size: 12.5px;
-    color: #4B5563;
+    color: var(--fg-4b5563);
     line-height: 1.45;
     overflow-wrap: anywhere;
 }
 
 .ft-error .ft-message {
-    color: #B91C1C;
+    color: var(--fg-b91c1c);
 }
 
 .ft-close {
@@ -86,7 +86,7 @@
     border: none;
     border-radius: 6px;
     background: transparent;
-    color: #6B7280;
+    color: var(--fg-6b7280);
     font-size: 18px;
     line-height: 1;
     cursor: pointer;
@@ -94,11 +94,11 @@
 
     .ft-close:hover {
         background-color: rgba(17, 24, 39, 0.06);
-        color: #111827;
+        color: var(--fg-111827);
     }
 
     .ft-close:focus-visible {
-        outline: 2px solid #111827;
+        outline: 2px solid var(--bd-111827);
         outline-offset: 1px;
     }
 

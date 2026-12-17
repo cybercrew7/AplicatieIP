@@ -6,9 +6,9 @@
     border-radius: 6px;
     font-size: 12px;
     font-weight: 500;
-    border: 1px solid #E5E7EB;
-    background-color: #F3F4F6;
-    color: #1F2937;
+    border: 1px solid var(--bd-e5e7eb);
+    background-color: var(--bg-f3f4f6);
+    color: var(--fg-1f2937);
     white-space: nowrap;
 }
 
@@ -25,25 +25,25 @@
 }
 
 .variant-positive {
-    background-color: #ECFDF5;
-    border-color: #A7F3D0;
-    color: #065F46;
+    background-color: var(--bg-ecfdf5);
+    border-color: var(--bd-a7f3d0);
+    color: var(--fg-065f46);
 }
 
 .variant-pending {
-    background-color: #FFFBEB;
-    border-color: #FDE68A;
-    color: #92400E;
+    background-color: var(--bg-fffbeb);
+    border-color: var(--bd-fde68a);
+    color: var(--fg-92400e);
 }
 
 .variant-muted {
-    background-color: #F3F4F6;
-    border-color: #E5E7EB;
-    color: #6B7280;
+    background-color: var(--bg-f3f4f6);
+    border-color: var(--bd-e5e7eb);
+    color: var(--fg-6b7280);
 }
 
 .variant-neutral {
-    background-color: #F4F4F5;
-    border-color: #E4E4E7;
-    color: #27272A;
+    background-color: var(--bg-f4f4f5);
+    border-color: var(--bd-e4e4e7);
+    color: var(--fg-27272a);
 }

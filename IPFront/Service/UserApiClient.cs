@@ -101,7 +101,7 @@ namespace IPFront.Service
         }
 
 
-        private static async Task<ApiResult<T>> SendAsync<T>(Func<Task<HttpResponseMessage>> send, CancellationToken cancellationToken)
+        internal static async Task<ApiResult<T>> SendAsync<T>(Func<Task<HttpResponseMessage>> send, CancellationToken cancellationToken)
         {
             HttpResponseMessage response;
             try
