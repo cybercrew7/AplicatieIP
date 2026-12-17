@@ -19,6 +19,12 @@ namespace saxafon.Services
 
         Task<ReservationFullDTO> CreateReservation(ReservationCreateDTO reservation);
 
+        /// <summary>
+        /// Admin decision on a PENDING booking: CONFIRMED when approved, REJECTED (with reason) otherwise.
+        /// Throws KeyNotFoundException (404), ArgumentException (400) or InvalidOperationException (409).
+        /// </summary>
+        Task<ReservationFullDTO> ReviewReservation(int reservationId, int adminUserId, bool approve, string? reason);
+
     }
 
 
@@ -214,6 +220,36 @@ namespace saxafon.Services
             await context.SaveChangesAsync();
 
             return ToFullDTOCompiled(query.Entity);
+        }
+
+        public async Task<ReservationFullDTO> ReviewReservation(int reservationId, int adminUserId, bool approve, string? reason)
+        {
+            var reservation = await context.Reservations.FirstOrDefaultAsync(r => r.Id == reservationId)
+                ?? throw new KeyNotFoundException("Reservation not found.");
+
+            if (reservation.status_rezervare != Shared.ReservationStatus.PENDING)
+            {
+                throw new InvalidOperationException($"Only pending reservations can be reviewed (current status: {reservation.status_rezervare}).");
+            }
+
+            reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+            if (!approve && reason is null)
+            {
+                throw new ArgumentException("A reason is required when rejecting a reservation.");
+            }
+
+            if (approve && reservation.end_time <= DateTime.Now)
+            {
+                throw new InvalidOperationException("This reservation has already ended and can no longer be approved.");
+            }
+
+            reservation.status_rezervare = approve ? Shared.ReservationStatus.CONFIRMED : Shared.ReservationStatus.REJECTED;
+            reservation.approved_by_user_id = adminUserId;
+            reservation.reviewed_at = DateTime.UtcNow;
+            reservation.rejection_or_cancel_reason = approve ? null : reason;
+            await context.SaveChangesAsync();
+
+            return ToFullDTOCompiled(reservation);
         }
     }
 }

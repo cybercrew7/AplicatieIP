@@ -28,6 +28,9 @@ namespace saxafon.Services
 
         /// <summary>Verifies the current password, then stores a hash of the new one.</summary>
         Task<UserOperationResult<bool>> ChangePassword(int userId, ChangePasswordDTO dto);
+
+        /// <summary>Admin: changes another user's role. An admin cannot change their own role.</summary>
+        Task<UserOperationResult<UserMinDTO>> SetRole(int adminUserId, int userId, Shared.Role role);
     }
     public class UserService : IUserService
     {
@@ -69,6 +72,31 @@ namespace saxafon.Services
                 usr.role,
                 usr.profile_image_url
             )).ToListAsync();
+        }
+
+        public async Task<UserOperationResult<UserMinDTO>> SetRole(int adminUserId, int userId, Shared.Role role)
+        {
+            if (adminUserId == userId)
+            {
+                // Prevents an admin from locking everyone out of the admin panel by demoting themselves.
+                return UserOperationResult<UserMinDTO>.ValidationFailed("role", "You cannot change your own role.");
+            }
+
+            var user = await context.Users.FirstOrDefaultAsync(u => u.Id == userId && u.deleted_at == null);
+            if (user is null)
+            {
+                return UserOperationResult<UserMinDTO>.NotFound("User not found.");
+            }
+
+            if (user.role != role)
+            {
+                user.role = role;
+                user.updated_at = DateTime.UtcNow;
+                await context.SaveChangesAsync();
+            }
+
+            return UserOperationResult<UserMinDTO>.Success(new UserMinDTO(
+                user.Id, user.first_name, user.last_name, user.email, user.role, user.profile_image_url));
         }
 
         public async Task<UserMinDTO> GetUserById(int id) {
