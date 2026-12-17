@@ -1,7 +1,8 @@
 ﻿@page "/settings"
 @attribute [Authorize]
-@implements IDisposable
+@implements IAsyncDisposable
 @inject CurrentUserService CurrentUserService
+@inject ThemeService ThemeService
 
 <PageTitle>Settings - UniLab</PageTitle>
 
@@ -436,6 +437,12 @@
     private void HandleSettingsFieldChanged(object? sender, FieldChangedEventArgs e)
     {
         settingsServerErrors?.Clear(e.FieldIdentifier);
+
+        // Live preview: the page switches theme as soon as an option is picked.
+        if (e.FieldIdentifier.FieldName == nameof(UpdateUserSettingsDTO.theme))
+        {
+            _ = ThemeService.PreviewAsync(settingsForm.theme).AsTask();
+        }
     }
 
     private async Task SaveSettingsAsync()
@@ -463,6 +470,7 @@
             {
                 profile = result.Value;
                 InitializeSettingsForm(result.Value);
+                await ThemeService.ApplyAsync(result.Value.theme);
                 toast = ToastMessage.Success("Preferences saved", "Your notification and appearance settings were updated.");
             }
             else
@@ -477,16 +485,23 @@
         }
     }
 
-    private void DiscardSettings()
+    private async Task DiscardSettings()
     {
         if (profile is not null)
         {
             InitializeSettingsForm(profile);
+            await ThemeService.PreviewAsync(profile.theme);
         }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        // Leaving the page with an unsaved preview: go back to the saved theme.
+        if (IsSettingsDirty)
+        {
+            await ThemeService.RestoreAsync();
+        }
+
         if (passwordContext is not null)
         {
             passwordContext.OnFieldChanged -= HandlePasswordFieldChanged;

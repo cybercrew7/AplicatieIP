@@ -33,6 +33,13 @@
                 <img src="images/icon-settings.svg" alt="" class="nav-icon" />
                 <span>Settings</span>
             </NavLink>
+
+            <AuthorizeView Roles="ADMIN">
+                <NavLink href="/admin" class="nav-item">
+                    <img src="images/icon-settings.svg" alt="" class="nav-icon" />
+                    <span>Admin Panel</span>
+                </NavLink>
+            </AuthorizeView>
         </nav>
     </div>
 
