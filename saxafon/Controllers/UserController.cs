@@ -16,7 +16,7 @@ namespace saxafon.Controllers
     public class UserController : ControllerBase
     {
 
-        private readonly IUserService userService; 
+        private readonly IUserService userService;
         public UserController(IUserService _userService)
         {
             userService = _userService;
@@ -25,9 +25,9 @@ namespace saxafon.Controllers
 
         [Authorize(Roles = nameof(Role.ADMIN))]
         [HttpGet("getUser")]
-        public  async Task<ActionResult<IEnumerable<UserMinDTO>>> getUsers()
+        public async Task<ActionResult<IEnumerable<UserMinDTO>>> getUsers()
         {
-            return  Ok( await userService.GetAllUsers());
+            return Ok(await userService.GetAllUsers());
 
         }
 
@@ -52,7 +52,7 @@ namespace saxafon.Controllers
         }
 
         [HttpGet("getUserId/{id}")]
-        public async Task<ActionResult<UserMinDTO>> getUserById( int id)
+        public async Task<ActionResult<UserMinDTO>> getUserById(int id)
         {
             if (!User.TryGetUserId(out _))
             {
@@ -75,18 +75,25 @@ namespace saxafon.Controllers
         [HttpPost("register")]
         public async Task<ActionResult<UserResponseAuthDTO>> createUser(UserRegisterDTO userRegisterDTO)
         {
-            var authResponse = await userService.CreateUser(userRegisterDTO);
-            return CreatedAtAction(nameof(getUserById), new { id = authResponse.id }, authResponse);
+            try
+            {
+                var authResponse = await userService.CreateUser(userRegisterDTO);
+                return CreatedAtAction(nameof(getUserById), new { id = authResponse.id }, authResponse);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { message = ex.Message });
+            }
         }
 
         [AllowAnonymous]
         [HttpPost("login")]
-        public async Task<ActionResult<UserResponseAuthDTO>> loginUser( UserLoginDTO userLogin)
+        public async Task<ActionResult<UserResponseAuthDTO>> loginUser(UserLoginDTO userLogin)
         {
             var user = await userService.LoginUser(userLogin);
             if (user == null)
             {
-                return Unauthorized(new { meesage =  "Invalid credentials" });
+                return Unauthorized(new { message = "Invalid credentials" });
             }
             return Ok(user);
         }

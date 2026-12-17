@@ -81,14 +81,8 @@
     }
 
     .legend-swatch.booked {
-        background: repeating-linear-gradient(
-            -45deg,
-            var(--bg-fee2e2),
-            var(--bg-fee2e2) 3px,
-            var(--bg-fecaca) 3px,
-            var(--bg-fecaca) 6px
-        );
-        border: 1.5px solid var(--bd-ef4444);
+        background: repeating-linear-gradient( -45deg, #fee2e2, #fee2e2 3px, #fecaca 3px, #fecaca 6px );
+        border: 1.5px solid #ef4444;
     }
 
     .legend-swatch.past {
@@ -101,12 +95,22 @@
         border: 1px solid var(--bd-4338ca);
     }
 
+.mobile-scroll-hint {
+    display: none;
+    font-size: 0.76rem;
+    color: #64748b;
+    margin-bottom: 0.5rem;
+}
+
 .schedule-grid-wrapper {
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 6px;
 }
 
 .schedule-grid {
     width: 100%;
+    min-width: 620px;
     border-collapse: collapse;
     table-layout: fixed;
     font-size: 0.78rem;
@@ -128,6 +132,9 @@
     color: var(--fg-64748b);
     font-size: 0.7rem;
     font-weight: 600;
+    position: sticky;
+    left: 0;
+    z-index: 2;
 }
 
 .day-col-header {
@@ -151,6 +158,9 @@
     color: var(--fg-64748b);
     background-color: var(--bg-ffffff);
     font-variant-numeric: tabular-nums;
+    position: sticky;
+    left: 0;
+    z-index: 1;
 }
 
 .slot-cell {
@@ -182,37 +192,31 @@
         border: 1px solid transparent;
     }
 
-    .slot-cell.is-interactive:hover .slot-pill.available {
-        background-color: var(--bg-eef2ff);
-        border-color: var(--bd-a5b4fc);
-    }
+.slot-cell.is-interactive:hover .slot-pill.available {
+    background-color: #eef2ff;
+    border-color: #a5b4fc;
+}
 
-    .slot-pill.booked {
-        background: repeating-linear-gradient(
-            -45deg,
-            var(--bg-fef2f2),
-            var(--bg-fef2f2) 5px,
-            var(--bg-fee2e2) 5px,
-            var(--bg-fee2e2) 10px
-        );
-        border: 1.5px solid var(--bd-f87171);
-        color: var(--fg-991b1b);
-        font-weight: 600;
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
-    }
+.slot-pill.booked {
+    background: repeating-linear-gradient( -45deg, #fef2f2, #fef2f2 5px, #fee2e2 5px, #fee2e2 10px );
+    border: 1.5px solid #f87171;
+    color: #991b1b;
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
 
-    .slot-pill.past {
-        background-color: var(--bg-f1f5f9);
-        border: 1px dashed var(--bd-cbd5e1);
-        color: var(--fg-94a3b8);
-    }
+.slot-pill.past {
+    background-color: #f1f5f9;
+    border: 1px dashed #cbd5e1;
+    color: #94a3b8;
+}
 
-    .slot-pill.selected {
-        background-color: var(--bg-4f46e5);
-        border: 1.5px solid var(--bd-3730a3);
-        color: var(--fg-ffffff);
-        font-weight: 600;
-    }
+.slot-pill.selected {
+    background-color: #4f46e5;
+    border: 1.5px solid #3730a3;
+    color: #ffffff;
+    font-weight: 600;
+}
 
 .slot-label-group {
     display: flex;
@@ -235,7 +239,33 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     margin-top: 0.85rem;
     font-size: 0.8rem;
     color: var(--fg-71717a);
+}
+
+@media (max-width: 768px) {
+    .workspace-card {
+        padding: 1rem;
+    }
+
+    .mobile-scroll-hint {
+        display: block;
+    }
+
+    .calendar-toolbar {
+        gap: 0.65rem;
+    }
+
+    .calendar-legend {
+        gap: 0.6rem;
+        font-size: 0.75rem;
+    }
+
+    .calendar-footer {
+        flex-direction: column;
+        align-items: flex-start;
+    }
 }

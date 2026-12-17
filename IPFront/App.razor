@@ -3,7 +3,18 @@
         <Found Context="routeData">
             <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
                 <NotAuthorized>
-                    <RedirectToLogin />
+                    @if (context.User.Identity?.IsAuthenticated != true)
+                    {
+                        <RedirectToLogin />
+                    }
+                    else
+                    {
+                        <div class="access-denied-card">
+                            <h2>Access denied</h2>
+                            <p>You do not have permission to view this page.</p>
+                            <a href="/catalog" class="btn btn-primary">Back to Equipment Catalog</a>
+                        </div>
+                    }
                 </NotAuthorized>
                 <Authorizing>
                     <div class="auth-checking">Checking session...</div>

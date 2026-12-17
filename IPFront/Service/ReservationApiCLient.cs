@@ -1,3 +1,4 @@
+using Shared;
 using Shared.DTO;
 
 using System.Net.Http.Json;
@@ -42,7 +43,7 @@ namespace IPFront.Service
             return await _httpClient.GetFromJsonAsync<IEnumerable<ReservationFullDTO>>($"api/Reservation/user/{userId}") ?? [];
         }
 
-        
+
         /// <summary>Returns the current (not yet finished) reservations of a user.</summary>
         public async Task<IEnumerable<ReservationFullDTO>> getCurrentReservationByUserIdAsync(int userId)
         {
@@ -71,6 +72,39 @@ namespace IPFront.Service
         public async Task<IEnumerable<ReservationViewDTO>> ShowCurrentWeekReservationsAsync(int resourceId)
         {
             return await _httpClient.GetFromJsonAsync<IEnumerable<ReservationViewDTO>>($"api/Reservation/thisWeek?resourceId={resourceId}") ?? [];
+        }
+
+        /// <summary>Returns reservations requiring professor review (or already reviewed).</summary>
+        public async Task<IEnumerable<ReservationApprovalItemDTO>> GetApprovalQueueAsync(ReservationStatus? status = null)
+        {
+            var url = status.HasValue
+                ? $"api/Reservation/approvals?status={status.Value}"
+                : "api/Reservation/approvals";
+            return await _httpClient.GetFromJsonAsync<IEnumerable<ReservationApprovalItemDTO>>(url) ?? [];
+        }
+
+        /// <summary>Returns the count of pending reservations awaiting approval.</summary>
+        public async Task<int> GetPendingApprovalCountAsync()
+        {
+            return await _httpClient.GetFromJsonAsync<int>("api/Reservation/approvals/pending-count");
+        }
+
+        /// <summary>Approves a pending reservation as a professor or administrator.</summary>
+        public async Task<ReservationApprovalItemDTO?> ApproveReservationAsync(int reservationId, string? note = null)
+        {
+            var payload = new ReservationReviewRequestDTO { reason = note };
+            var response = await _httpClient.PostAsJsonAsync($"api/Reservation/{reservationId}/approve", payload);
+            await EnsureSuccessAsync(response);
+            return await response.Content.ReadFromJsonAsync<ReservationApprovalItemDTO>();
+        }
+
+        /// <summary>Rejects a pending reservation with an optional reason.</summary>
+        public async Task<ReservationApprovalItemDTO?> RejectReservationAsync(int reservationId, string? reason = null)
+        {
+            var payload = new ReservationReviewRequestDTO { reason = reason };
+            var response = await _httpClient.PostAsJsonAsync($"api/Reservation/{reservationId}/reject", payload);
+            await EnsureSuccessAsync(response);
+            return await response.Content.ReadFromJsonAsync<ReservationApprovalItemDTO>();
         }
 
         // The API returns the validation message as plain text for 400/404/409 responses.

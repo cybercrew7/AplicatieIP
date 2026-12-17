@@ -182,3 +182,16 @@
         color: var(--fg-3730a3);
         text-decoration: underline;
     }
+@media (max-width: 480px) {
+    .auth-page {
+        padding: 16px 12px;
+    }
+
+    .auth-card {
+        padding: 24px 18px;
+    }
+
+    .auth-footer {
+        flex-wrap: wrap;
+    }
+}

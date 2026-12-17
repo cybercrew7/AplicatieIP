@@ -40,5 +40,5 @@ builder.Services.AddHttpClient<AdminApiClient>(client =>
 }).AddHttpMessageHandler<AuthMessageHandler>();
 
 builder.Services.AddScoped<CurrentUserService>();
-builder.Services.AddScoped<ThemeService>();
+builder.Services.AddScoped<ApprovalNotificationService>();
 await builder.Build().RunAsync();

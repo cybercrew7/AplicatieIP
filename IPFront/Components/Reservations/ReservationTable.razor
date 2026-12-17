@@ -31,23 +31,31 @@
                     var canCancel = CanCancel(item);
 
                     <tr>
-                        <td>
-                            <div class="res-name">@resourceName</div>
-                            <div class="res-location">@location</div>
-                            <div class="res-code">BK-@item.id</div>
+                        <td data-label="Resource">
+                            <div class="cell-value">
+                                <div class="res-name">@resourceName</div>
+                                <div class="res-location">@location</div>
+                                <div class="res-code">BK-@item.id</div>
+                            </div>
                         </td>
-                        <td class="res-category">@category</td>
-                        <td>
-                            <div class="res-date">@item.start_time.ToString("ddd, dd MMM yyyy")</div>
-                            <div class="res-time">@FormatTimeRange(item.start_time, item.end_time)</div>
+                        <td data-label="Category" class="res-category">
+                            <div class="cell-value">@category</div>
                         </td>
-                        <td>
-                            <StatusBadge Label="@GetStatusLabel(item.status_rezervare)"
-                                         Variant="@GetStatusVariant(item.status_rezervare)"
-                                         IconSrc="@GetStatusIcon(item.status_rezervare)" />
-                            <div class="status-sub">@GetStatusSubtitle(item)</div>
+                        <td data-label="Date &amp; Time">
+                            <div class="cell-value">
+                                <div class="res-date">@item.start_time.ToString("ddd, dd MMM yyyy")</div>
+                                <div class="res-time">@FormatTimeRange(item.start_time, item.end_time)</div>
+                            </div>
                         </td>
-                        <td class="actions-cell">
+                        <td data-label="Status">
+                            <div class="cell-value">
+                                <StatusBadge Label="@GetStatusLabel(item.status_rezervare)"
+                                             Variant="@GetStatusVariant(item.status_rezervare)"
+                                             IconSrc="@GetStatusIcon(item.status_rezervare)" />
+                                <div class="status-sub">@GetStatusSubtitle(item)</div>
+                            </div>
+                        </td>
+                        <td data-label="Actions" class="actions-cell">
                             @if (canCancel)
                             {
                                 <button type="button"

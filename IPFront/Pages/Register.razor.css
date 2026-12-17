@@ -195,7 +195,19 @@
     }
 
 @media (max-width: 540px) {
+    .auth-page {
+        padding: 16px 12px;
+    }
+
+    .auth-card {
+        padding: 24px 18px;
+    }
+
     .form-row-two {
         grid-template-columns: 1fr;
+    }
+
+    .auth-footer {
+        flex-wrap: wrap;
     }
 }
